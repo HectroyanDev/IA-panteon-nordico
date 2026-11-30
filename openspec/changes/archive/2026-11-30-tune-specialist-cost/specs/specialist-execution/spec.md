@@ -7,6 +7,14 @@ Como usuario del panteón quiero que cada especialista en subagente use el model
 
 Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Brokkr, Heimdall y Bragi SHALL ejecutarse en un subagente con el modelo y el esfuerzo fijados en su skill: Hugin `sonnet`/`medium`, Hugin-graphify `sonnet`/`low`, Munin-mimir `haiku`/`low`, Munin-memory `haiku`/`low`, Skuld `opus`/`medium`, Brokkr `sonnet`/`medium`, Heimdall `opus`/`high` (salvo la escalada de REQ-006), Bragi `sonnet`/`medium`. Su ejecución MUST no cambiar el modelo ni el esfuerzo de la sesión principal. La tabla del panteón de `bifrost/CLAUDE.md`, el `README.md` y esta spec MUST mostrar los mismos valores que el frontmatter de cada `SKILL.md`.
 
+#### Scenario: Delegación de Bifröst
+- **WHEN** Bifröst delega una exploración en Hugin en una sesión con otro modelo
+- **THEN** Hugin se ejecuta en un subagente con `sonnet` y esfuerzo `medium`, y la sesión principal sigue con su modelo y su esfuerzo al terminar
+
+#### Scenario: Invocación directa
+- **WHEN** el humano escribe `/heimdall`
+- **THEN** Heimdall se ejecuta en un subagente con `opus` y esfuerzo `high`
+
 #### Scenario: Skuld planifica
 - **WHEN** Bifröst carga a Skuld
 - **THEN** Skuld se ejecuta en un subagente con `opus` y esfuerzo `medium`, y la sesión principal sigue con su modelo y su esfuerzo al terminar

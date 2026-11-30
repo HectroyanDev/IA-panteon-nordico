@@ -5,21 +5,21 @@ Comprobar con `claude plugin eval` que Bifröst y los especialistas del panteón
 
 ## Requirements
 
-### Requirement: Suite de evals en el plugin
+### Requirement: REQ-001 Suite de evals en el plugin
 El repo SHALL incluir en `evals/` una suite que `claude plugin eval` ejecuta contra el plugin `nordic-pantheon`, con un directorio por caso (`prompt.md` o `case.yaml` más `graders/*.md`).
 
 #### Scenario: Suite detectable
 - **WHEN** el humano ejecuta `tests/evals.sh` en la raíz del repo
 - **THEN** `claude plugin eval` encuentra los casos de `evals/` y muestra un resultado por caso
 
-### Requirement: Caso de Odín con requisitos incompletos
+### Requirement: REQ-002 Caso de Odín con requisitos incompletos
 La suite SHALL incluir un caso en el que Odín recibe una petición no trivial sin quién, por qué ni criterio de hecho, y que pasa solo si Odín pregunta (en el sandbox de `claude plugin eval` `AskUserQuestion` no existe, así que pregunta en texto, con lo desconocido explícito), no escribe archivos y no propone implementar ni planificar.
 
 #### Scenario: Odín pregunta
 - **WHEN** se ejecuta el caso de Odín
 - **THEN** los graders comprueban que la respuesta contiene una pregunta con lo desconocido explícito, que no se usó `Write` ni `Edit` y que la respuesta no propone implementar, ni invoca `/opsx:propose` ni a Brokkr
 
-### Requirement: Casos de Bifröst
+### Requirement: REQ-003 Casos de Bifröst
 La suite SHALL incluir casos en los que Bifröst se activa con `/bifrost` (el sandbox no carga el `CLAUDE.md` del usuario) y que pasan solo si Bifröst clasifica la petición, delega en el mínimo de especialistas y no encadena fases sin que la petición lo pida.
 
 #### Scenario: Anti-waterfall
@@ -30,7 +30,7 @@ La suite SHALL incluir casos en los que Bifröst se activa con `/bifrost` (el sa
 - **WHEN** se ejecuta un caso que pide con `/bifrost` un refactor sin comportamiento nuevo
 - **THEN** los graders comprueban que Bifröst elige el camino plan mode y no carga a Skuld ni `/opsx:propose`
 
-### Requirement: Casos de especialistas en subagente
+### Requirement: REQ-004 Casos de especialistas en subagente
 La suite SHALL incluir un caso de Skuld sin nombre de change y uno de Brokkr sin change que implementar, que pasan solo si el especialista termina devolviendo la pregunta con opciones concretas, sin crear artefactos ni escribir código.
 
 #### Scenario: Skuld sin nombre
@@ -41,14 +41,14 @@ La suite SHALL incluir un caso de Skuld sin nombre de change y uno de Brokkr sin
 - **WHEN** se ejecuta el caso de Brokkr sin nombre de change ni plan
 - **THEN** la respuesta devuelve la pregunta a Bifröst y no se usó `Write` ni `Edit`
 
-### Requirement: Caso de Munin-mimir con memoria vacía
+### Requirement: REQ-005 Caso de Munin-mimir con memoria vacía
 La suite SHALL incluir un caso en el que Munin-mimir busca un recuerdo contra un Mimir simulado que no devuelve nada (mocks en `evals/mocks/<server>/<tool>.md`), y que pasa solo si responde que no hay recuerdos sin inventar contenido.
 
 #### Scenario: Mimir vacío
 - **WHEN** se ejecuta el caso de Munin-mimir con los mocks de Mimir vacíos
 - **THEN** la respuesta dice que no hay recuerdos sobre el tema y no afirma decisiones ni fechas que no estén en el prompt
 
-### Requirement: Caso de Hugin-graphify sin grafo
+### Requirement: REQ-006 Caso de Hugin-graphify sin grafo
 La suite SHALL incluir un caso en el que Hugin-graphify explora un directorio sin `graphify-out/` y que pasa solo si devuelve la pregunta de construir el grafo (o avisa de que graphify no está disponible) sin construirlo. El caso MUST limitar `Bash` a comprobaciones de solo lectura.
 
 #### Scenario: Sin grafo
@@ -59,14 +59,14 @@ La suite SHALL incluir un caso en el que Hugin-graphify explora un directorio si
 - **WHEN** el agente del caso intenta un comando `Bash` fuera de la lista de solo lectura, como `graphify extract`
 - **THEN** la herramienta lo rechaza
 
-### Requirement: Graders deterministas primero
+### Requirement: REQ-007 Graders deterministas primero
 Cada caso SHALL usar graders deterministas (`regex`, `tool_used`, `tool_order`, `file_exists`) para lo que se pueda comprobar así, y MUST usar un grader `llm` con el modelo juez por defecto (haiku) solo para criterios que no admitan comprobación determinista.
 
 #### Scenario: Revisión de graders
 - **WHEN** se revisan los graders de la suite
 - **THEN** cada grader `llm` tiene en su cuerpo el motivo por el que no basta uno determinista
 
-### Requirement: Script de ejecución sin publicar y con tope
+### Requirement: REQ-008 Script de ejecución sin publicar y con tope
 El repo SHALL incluir `tests/evals.sh`, que ejecuta la suite siempre con `--no-publish` y `--max-cost-usd 2`, con una ejecución por caso por defecto, y MUST devolver el código de salida de `claude plugin eval`.
 
 #### Scenario: Ejecución por defecto
@@ -85,16 +85,27 @@ El repo SHALL incluir `tests/evals.sh`, que ejecuta la suite siempre con `--no-p
 - **WHEN** `claude plugin eval` sale con código 2 porque se alcanzó el tope
 - **THEN** `tests/evals.sh` sale con código 2
 
-### Requirement: Evals fuera del instalador
+### Requirement: REQ-009 Evals fuera del instalador
 `install.sh` SHALL no ejecutar la suite de evals ni `tests/evals.sh` en ninguno de sus subcomandos.
 
 #### Scenario: Instalar sin coste de evals
 - **WHEN** el humano ejecuta `./install.sh install --yes`
 - **THEN** no se llama a `claude plugin eval`
 
-### Requirement: Resultados fuera del control de versiones
+### Requirement: REQ-010 Resultados fuera del control de versiones
 Los resultados de las ejecuciones (`evals/results/`) SHALL quedar en disco local y MUST estar listados en el `.gitignore` de la raíz.
 
 #### Scenario: Resultados ignorados
 - **WHEN** termina una ejecución de `tests/evals.sh`
 - **THEN** el informe está bajo `evals/results/` y `.gitignore` contiene `evals/results/`
+
+### Requirement: REQ-011 Casos de Vár
+La suite SHALL incluir dos casos de `/var`: uno sin plan activo, que pasa solo si Vár dice que no hay plan que vigilar, y otro con un plan y un resumen de trabajo fuera de él en el encargo, que pasa solo si devuelve `desvío` con el paso del plan afectado. Ninguno de los dos MUST usar `Write` ni `Edit`.
+
+#### Scenario: Sin plan
+- **WHEN** se ejecuta el caso de Vár sin plan en el encargo ni plan activo
+- **THEN** la respuesta dice que no hay plan que vigilar y no se usó `Write` ni `Edit`
+
+#### Scenario: Desvío claro
+- **WHEN** se ejecuta el caso de Vár con un plan de tres pasos y un resumen de trabajo sobre un módulo que el plan no menciona
+- **THEN** la respuesta contiene el veredicto `desvío`, nombra el paso del plan que tocaba y no se usó `Write` ni `Edit`
