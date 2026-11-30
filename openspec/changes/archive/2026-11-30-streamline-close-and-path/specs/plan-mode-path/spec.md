@@ -24,3 +24,15 @@ Como humano quiero que Bifröst elija el camino ligero salvo que el cambio cree 
 #### Scenario: Duda real
 - **WHEN** Bifröst no puede decidir si el cambio crea una capacidad o toca comportamiento con spec
 - **THEN** pregunta qué camino seguir con `AskUserQuestion` antes de entrar en plan mode o delegar en Skuld
+
+#### Scenario: Refactor
+- **WHEN** el humano pide a Bifröst extraer una función repetida sin cambiar su comportamiento
+- **THEN** Bifröst elige el camino plan mode y no invoca a Skuld
+
+#### Scenario: Feature nueva
+- **WHEN** el humano pide a Bifröst un flag nuevo del instalador
+- **THEN** Bifröst sigue el camino OpenSpec como hasta ahora
+
+#### Scenario: Duda
+- **WHEN** Bifröst no puede decidir si el cambio altera comportamiento especificado
+- **THEN** pregunta al humano qué camino seguir con `AskUserQuestion` antes de entrar en plan mode o delegar en Skuld

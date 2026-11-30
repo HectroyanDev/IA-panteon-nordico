@@ -5,8 +5,10 @@ Decidir dónde se ejecuta cada especialista del panteón y con qué modelo, sin 
 
 ## Requirements
 
-### Requirement: Especialistas en subagente con modelo propio
-Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Brokkr, Heimdall y Bragi SHALL ejecutarse en un subagente con el modelo y el esfuerzo fijados en su skill: Hugin `sonnet`/`medium`, Hugin-graphify `sonnet`/`low`, Munin-mimir `haiku`/`low`, Munin-memory `haiku`/`low`, Skuld `opus`/`high`, Brokkr `sonnet`/`medium`, Heimdall `opus`/`high`, Bragi `sonnet`/`medium`. Su ejecución MUST no cambiar el modelo ni el esfuerzo de la sesión principal.
+### Requirement: REQ-001 Especialistas en subagente con modelo propio
+Como usuario del panteón quiero que cada especialista en subagente use el modelo y el esfuerzo justos para no pagar tokens que no mejoran el resultado.
+
+Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Brokkr, Heimdall y Bragi SHALL ejecutarse en un subagente con el modelo y el esfuerzo fijados en su skill: Hugin `sonnet`/`medium`, Hugin-graphify `sonnet`/`low`, Munin-mimir `haiku`/`low`, Munin-memory `haiku`/`low`, Skuld `opus`/`medium`, Brokkr `sonnet`/`medium`, Heimdall `opus`/`high` (salvo la escalada de REQ-006), Bragi `sonnet`/`medium`. Su ejecución MUST no cambiar el modelo ni el esfuerzo de la sesión principal. La tabla del panteón de `bifrost/CLAUDE.md`, el `README.md` y esta spec MUST mostrar los mismos valores que el frontmatter de cada `SKILL.md`.
 
 #### Scenario: Delegación de Bifröst
 - **WHEN** Bifröst delega una exploración en Hugin en una sesión con otro modelo
@@ -16,16 +18,38 @@ Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Brokkr, Heimdall y Brag
 - **WHEN** el humano escribe `/heimdall`
 - **THEN** Heimdall se ejecuta en un subagente con `opus` y esfuerzo `high`
 
+#### Scenario: Skuld planifica
+- **WHEN** Bifröst carga a Skuld
+- **THEN** Skuld se ejecuta en un subagente con `opus` y esfuerzo `medium`, y la sesión principal sigue con su modelo y su esfuerzo al terminar
+
+#### Scenario: Heimdall en un cambio no crítico
+- **WHEN** Bifröst carga a Heimdall en un cambio no crítico, o el humano escribe `/heimdall`
+- **THEN** Heimdall se ejecuta en un subagente con `opus` y esfuerzo `high`
+
+#### Scenario: Especialistas sin cambio
+- **WHEN** se cargan Brokkr, Hugin, Bragi, Hugin-graphify o Munin
+- **THEN** conservan `sonnet`/`medium`, `sonnet`/`medium`, `sonnet`/`medium`, `sonnet`/`low` y `haiku`/`low` respectivamente
+
 #### Scenario: Hugin-graphify en subagente
 - **WHEN** el humano escribe `/hugin-graphify` o Bifröst delega en `nordic-pantheon:hugin-graphify`
 - **THEN** se ejecuta en un subagente con `sonnet` y esfuerzo `low`, sin `AskUserQuestion`, y la sesión principal sigue con su modelo al terminar
 
-### Requirement: Especialistas interactivos en el hilo principal
-Odín, Forseti y Hela SHALL ejecutarse en el hilo principal con el modelo y el esfuerzo fijados en su skill: Odín `opus`/`high`, Forseti `sonnet`/`medium`, Hela `sonnet`/`medium`, y MUST poder preguntar al humano con `AskUserQuestion`. Su modelo MUST regir desde que se carga la skill hasta el final del turno, y la sesión MUST recuperar su modelo con el siguiente mensaje del humano, sin guardar el cambio en la configuración.
+#### Scenario: Valores coherentes
+- **WHEN** se lee esta spec o la tabla del panteón de `bifrost/CLAUDE.md`
+- **THEN** muestran el mismo modelo y esfuerzo que el frontmatter de cada `SKILL.md`
+
+### Requirement: REQ-002 Especialistas interactivos en el hilo principal
+Como usuario del panteón quiero que los especialistas que me preguntan corran en el hilo principal con el modelo y el esfuerzo justos para responderles sin pagar más razonamiento del que su trabajo necesita.
+
+Odín, Tyr, Forseti, Hela y Midgard SHALL ejecutarse en el hilo principal con el modelo y el esfuerzo fijados en su skill: Odín `opus`/`medium`, Tyr `opus`/`medium` (salvo la escalada de REQ-006), Forseti `sonnet`/`low`, Hela `sonnet`/`low`, Midgard `sonnet`/`low`, y MUST poder preguntar al humano con `AskUserQuestion`. Su modelo MUST regir desde que se carga la skill hasta el final del turno, y la sesión MUST recuperar su modelo con el siguiente mensaje del humano, sin guardar el cambio en la configuración.
 
 #### Scenario: Odín pregunta
 - **WHEN** Bifröst carga a Odín con requisitos incompletos en una sesión con `sonnet`
-- **THEN** Odín se ejecuta con `opus` y esfuerzo `high` en la sesión principal y pregunta al humano con `AskUserQuestion`
+- **THEN** Odín se ejecuta con `opus` y esfuerzo `medium` en la sesión principal y pregunta al humano con `AskUserQuestion`
+
+#### Scenario: Forseti, Hela o Midgard
+- **WHEN** Bifröst carga a Forseti, Hela o Midgard
+- **THEN** corren en el hilo principal con `sonnet` y esfuerzo `low`
 
 #### Scenario: Vuelta al modelo de la sesión
 - **WHEN** el humano responde a la pregunta de Odín con un mensaje nuevo
@@ -35,14 +59,14 @@ Odín, Forseti y Hela SHALL ejecutarse en el hilo principal con el modelo y el e
 - **WHEN** Bifröst carga a Hela o a Forseti y sigue trabajando en el mismo turno
 - **THEN** el resto del turno usa `sonnet`, nunca un modelo inferior
 
-### Requirement: Preguntas a través de Bifröst
+### Requirement: REQ-003 Preguntas a través de Bifröst
 Un especialista en subagente SHALL no preguntar al humano directamente. Si le falta un dato bloqueante, MUST terminar y devolver a Bifröst las preguntas con opciones concretas; Bifröst MUST hacerlas con `AskUserQuestion` y volver a delegar con las respuestas.
 
 #### Scenario: Falta el nombre del change
 - **WHEN** Skuld se ejecuta en subagente sin nombre de change
 - **THEN** devuelve a Bifröst una pregunta con 2–3 nombres candidatos, Bifröst la lanza al humano y vuelve a delegar en Skuld con el nombre elegido
 
-### Requirement: Encargo completo al delegar
+### Requirement: REQ-004 Encargo completo al delegar
 Al delegar en un especialista en subagente, Bifröst SHALL incluir en el encargo todo el contexto que necesita (objetivo, requisitos confirmados, rutas, nombre del change o, en el camino plan mode, ruta y contenido del plan aprobado, y decisiones previas), porque el subagente no ve la conversación.
 
 #### Scenario: Implementación delegada
@@ -53,13 +77,44 @@ Al delegar en un especialista en subagente, Bifröst SHALL incluir en el encargo
 - **WHEN** Bifröst delega en Brokkr o Heimdall un trabajo del camino plan mode
 - **THEN** el encargo incluye la ruta del archivo de plan, su contenido completo y las decisiones de la conversación que no estén en el plan
 
-### Requirement: Modelo y esfuerzo de Bifröst
-La skill `/bifrost` SHALL fijar modelo `opus` y esfuerzo `high`, con la misma regla de duración que los especialistas del hilo principal. Bifröst global (`~/.claude/CLAUDE.md`) SHALL usar el modelo y el esfuerzo de la sesión, porque un `CLAUDE.md` no los fija.
+### Requirement: REQ-005 Modelo y esfuerzo de Bifröst
+Como usuario del panteón quiero que `/bifrost` orqueste con `opus` y esfuerzo `medium` para decidir bien los pasos sin pagar esfuerzo alto en cada turno.
+
+La skill `/bifrost` SHALL fijar modelo `opus` y esfuerzo `medium`, con la misma regla de duración que los especialistas del hilo principal. Bifröst global (`~/.claude/CLAUDE.md`) SHALL usar el modelo y el esfuerzo de la sesión, porque un `CLAUDE.md` no los fija.
 
 #### Scenario: Bifröst bajo demanda
 - **WHEN** el humano escribe `/bifrost` con una petición en una sesión con `sonnet`
-- **THEN** ese turno se atiende con `opus` y esfuerzo `high`, y el siguiente mensaje del humano vuelve a `sonnet`
+- **THEN** ese turno se atiende con `opus` y esfuerzo `medium`, y el siguiente mensaje del humano vuelve a `sonnet`
 
 #### Scenario: Bifröst global
 - **WHEN** `~/.claude/CLAUDE.md` apunta a `bifrost/CLAUDE.md` y el humano escribe una petición sin `/bifrost`
 - **THEN** Bifröst se atiende con el modelo y el esfuerzo de la sesión
+
+#### Scenario: Fila de Bifröst en la tabla
+- **WHEN** se lee la fila de Bifröst en la tabla del panteón de `bifrost/CLAUDE.md`
+- **THEN** muestra `opus`, `medium` para `/bifrost`, igual que `skills/bifrost/SKILL.md`
+
+### Requirement: REQ-006 Escalada de esfuerzo en cambios críticos
+Como usuario del panteón quiero que Bifröst me proponga más esfuerzo de validación cuando un cambio o una PR toque una zona crítica para gastar más solo donde un fallo cuesta caro.
+
+Si un change, plan o PR toca la lista crítica (autenticación o permisos, pagos o dinero, multi-tenant, migraciones de datos, criptografía), Bifröst SHALL proponer `xhigh` para Heimdall y Tyr `high` para sus lentes, con `AskUserQuestion`; MUST aplicarse solo con un sí o una marca de crítico del humano.
+
+#### Scenario: Cambio crítico antes de Heimdall
+- **WHEN** antes de cargar a Heimdall el change toca pagos
+- **THEN** Bifröst pregunta con `AskUserQuestion` si subir a `xhigh` y explica que el change toca pagos
+
+#### Scenario: Respuesta del humano
+- **WHEN** el humano responde a esa pregunta
+- **THEN** Heimdall valida con `opus`/`xhigh` si confirma y con `opus`/`high` si lo rechaza
+
+#### Scenario: Marcado por el humano
+- **WHEN** el humano dice que el cambio o la PR es crítica
+- **THEN** Heimdall valida con `opus`/`xhigh`, o las lentes de Tyr revisan con `opus`/`high`, sin otra pregunta
+
+#### Scenario: PR crítica en Tyr
+- **WHEN** Tyr revisa una PR que toca autenticación
+- **THEN** se propone `high` al humano; con su sí, las lentes revisan con `opus`/`high`, y sin él Tyr y sus lentes revisan con `opus`/`medium`
+
+#### Scenario: Cambio no crítico
+- **WHEN** el cambio o la PR no toca la lista y el humano no lo marca
+- **THEN** no hay pregunta extra y se usan los valores de REQ-001 y REQ-002
