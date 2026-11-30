@@ -30,6 +30,7 @@ Do not use for mechanical one-shots (rename, typo, exact command) or when the us
 | Situation | Action |
 | --- | --- |
 | Plan mode is active (plan-mode path) | Follow `references/plan-mode.md`: ask, write the plan file, skip `Sí, confirmo`; STOP |
+| Plan-mode path without `EnterPlanMode` | Follow `references/plan-mode.md` ("Sin la herramienta"): write the plan in the chat, never ask about the path, an explicit yes to the plan is the approval; STOP |
 | Mechanical, fully specified task | Skip elicitation; return to Bifröst |
 | Any of who / why / done / constraint / out-of-scope missing | Elicit; STOP |
 | User delegates ("tú decide") | Offer two concrete options via `AskUserQuestion`; STOP |

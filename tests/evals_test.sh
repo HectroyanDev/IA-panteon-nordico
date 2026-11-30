@@ -74,7 +74,7 @@ case_ "por defecto: --runs 1, sin publicar, tope 2, sin brazo base"
 run
 rc_is 0; calls_is 1
 call_has '^plugin eval '; call_has '--runs 1 '; call_has '--ablation none'
-call_lacks '--case'; call_has '--allow-tools'; guards_ok
+call_lacks '--case'; call_has '--allow-tools'; call_has '--scaffold'; guards_ok
 end_case
 
 case_ "--runs 3"

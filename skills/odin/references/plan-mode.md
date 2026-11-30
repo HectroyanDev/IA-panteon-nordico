@@ -12,6 +12,17 @@ Odín's flow when Bifröst loads you inside Claude Code plan mode (the plan-mode
 - The plan file is the one path plan mode says you may edit. Use the path from the plan-mode system message. Never invent or hard-code a path.
 - If you cannot find that path, stop and ask Bifröst for it. Do not write anywhere else, and never touch `openspec/` or any repo file.
 
+## Sin la herramienta (plan en el chat)
+
+When the session has no `EnterPlanMode` (so no plan file), plan mode still applies:
+
+- Open every message to the human with the path line Bifröst decided: `Camino: plan mode — <motivo>` (also when you only ask for missing data). The human may not have seen Bifröst's announcement.
+- Write the plan in the chat with the same template below (Requisitos, Enfoque, Pasos `STEP-N` with their check, Verificación), then STOP. No file is written.
+- Ask what is missing with `AskUserQuestion` if you have it, as plain text if not. Never ask about the path (plan mode vs OpenSpec): it is already decided.
+- The yes is an explicit yes to the plan in the chat: with `AskUserQuestion`, offer `Apruebo el plan` / `Cambiar algo`. "ok", "como veas", "suena bien" or silence do not count.
+- With changes, adjust the plan in the chat and ask again. Without a yes, nothing is delegated to Brokkr.
+- Return to Bifröst with the plan and the yes; Bifröst copies the full plan into the Brokkr brief ("ruta: ninguna (plan en el chat)").
+
 ## Flow
 
 1. Write `Known` vs `Unknown` as usual (`references/questioning.md`). Ask only blocking questions with `AskUserQuestion`. STOP.

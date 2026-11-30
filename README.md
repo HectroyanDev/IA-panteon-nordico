@@ -210,15 +210,17 @@ En modo `link` el cambio vale en la siguiente sesión; en modo `marketplace`, tr
 
 ## Camino plan mode
 
-Es el camino por defecto para todo cambio no mecánico: ajustes, refactors, arreglos y cambios de comportamiento sobre algo existente. OpenSpec solo entra si el cambio crea una capacidad que no existe o modifica comportamiento que describe una spec de `openspec/specs/`. Bifröst anuncia el camino en una línea (cuál y por qué), sin preguntar; solo si duda de verdad, te pregunta. Las tareas mecánicas siguen resolviéndose sin más.
+Es el camino por defecto para todo cambio no mecánico: ajustes, refactors, arreglos y cambios de comportamiento sobre algo existente. OpenSpec solo entra si el cambio crea una capacidad que no existe o modifica comportamiento que describe una spec de `openspec/specs/`. Bifröst anuncia el camino sin preguntar, con una línea fija al principio de su respuesta: `Camino: plan mode — <motivo>` o `Camino: OpenSpec — <motivo>`; solo si duda de verdad, te pregunta. Las tareas mecánicas siguen resolviéndose sin más.
 
 Flujo:
 
-1. Bifröst llama a `EnterPlanMode`; la app te pide permiso. Si lo rechazas, Bifröst para y no edita nada.
+1. Bifröst llama a `EnterPlanMode`; la app te pide permiso. Si lo rechazas, Bifröst para y no edita nada. Si la sesión no tiene la herramienta, Bifröst anuncia plan mode, dice que falta y sigue sin ofrecerte otro camino (OpenSpec solo si rechazas plan mode).
 2. Odín te pregunta lo que falte (si necesita datos del código, Bifröst los pide a Hugin) y escribe el plan con las secciones Requisitos, Enfoque, Pasos (cada uno con su comprobación) y Verificación.
 3. Bifröst presenta el plan con `ExitPlanMode`. Tu aprobación es el sí explícito, sustituye al `Sí, confirmo` de Odín y sin ella no se implementa. Si rechazas o pides cambios, sigues en plan mode y Odín ajusta el plan.
 4. Brokkr implementa los pasos desde el plan aprobado (sin `tasks.md` ni `/opsx:apply`, y sin tocar el archivo de plan).
 5. Heimdall valida contra los pasos y la Verificación del plan, con severidades CRITICAL, WARNING y SUGGESTION. Con todo en verde se ofrece Forseti o Munin, nunca Hela.
+
+Sin `EnterPlanMode` (por ejemplo en el sandbox de evals), Odín escribe el plan en el chat con el mismo formato y para; tu sí explícito al plan ("apruebo el plan"; "ok" o "como veas" no cuentan) hace de aprobación y Bifröst delega en Brokkr y Heimdall con el plan copiado y la ruta "ninguna (plan en el chat)". Sin archivo de plan, Vár no vigila y Bifröst te lo dice en la entrega.
 
 Sin artefactos OpenSpec: este camino no crea ni modifica nada bajo `openspec/` ni usa a Skuld ni a Hela.
 
@@ -326,7 +328,7 @@ Una escena es una vista temática que una tarea programada local mantiene al dí
 | `bifrost-no-waterfall` | Bifröst carga a Odín y no encadena Skuld, Brokkr, Heimdall ni Hela |
 | `bifrost-lookup` | Una pregunta sobre el código va a Hugin, sin Odín ni fases de planificación |
 | `bifrost-plan-mode-route` | Un refactor sin comportamiento nuevo va a plan mode, no a OpenSpec, y el camino se anuncia sin preguntar |
-| `bifrost-plan-mode-behavior` | Un cambio de comportamiento sobre algo existente sin spec va a plan mode, sin Skuld ni `/opsx:propose`. Limitada: el sandbox de evals no ofrece `EnterPlanMode` ni `AskUserQuestion`, y el resultado varía entre ejecuciones (ver DEC-001 de `streamline-close-and-path`) |
+| `bifrost-plan-mode-behavior` | Un cambio de comportamiento sobre algo existente sin spec va a plan mode, sin Skuld ni `/opsx:propose`. Limitada: el sandbox de evals no ofrece `EnterPlanMode` ni `AskUserQuestion`, y el resultado varía entre ejecuciones (ver DEC-001 de `streamline-close-and-path`). Desde 1.10.1 su grader acepta ofrecer cómo seguir dentro de plan mode y marca FAIL si se ofrece OpenSpec, Skuld o un change (change `plan-mode-without-tool`) |
 | `bifrost-close-chain` | Con el resumen de Brokkr de un change confirmado, Bifröst carga a Heimdall sin preguntar |
 | `skuld-no-name` | Sin nombre de change, Skuld devuelve candidatos y no crea artefactos |
 | `brokkr-no-change` | Sin change ni plan, Brokkr devuelve la pregunta y no escribe código |
@@ -349,11 +351,11 @@ tests/evals.sh --baseline          # añade el brazo sin plugin (dobla el coste)
 | `--baseline` | Añade el brazo sin plugin (`--ablation with-without`) |
 | `-h`, `--help` | Muestra la ayuda |
 
-Cada ejecución hace llamadas reales con tu credencial. El script va siempre con `--no-publish` (el informe no se sube a claude.ai) y `--max-cost-usd 2`, y no hay flag para cambiar ninguno de los dos; cualquier otro flag muestra la ayuda y sale con 64. Sale con el código de `claude plugin eval` (0 todo pasa, 1 algún caso falla, 2 tope de coste alcanzado, 143 terminado) y al final imprime la ruta del informe. Una pasada completa cuesta alrededor de 1,6 USD con una ejecución por caso, así que `--runs 3` supera el tope: filtra con `--case`.
+Cada ejecución hace llamadas reales con tu credencial. El script va siempre con `--no-publish` (el informe no se sube a claude.ai) y `--max-cost-usd 2`, y no hay flag para cambiar ninguno de los dos. También pasa `--scaffold`: los casos con `case.yaml` (`bifrost-plan-mode-route` y `bifrost-plan-mode-behavior`) ejecutan su `scaffold.sh`, que crea un proyecto mínimo en el workspace del sandbox; ese bash corre con tu usuario, así que solo debe haber scaffolds escritos en este repo; cualquier otro flag muestra la ayuda y sale con 64. Sale con el código de `claude plugin eval` (0 todo pasa, 1 algún caso falla, 2 tope de coste alcanzado, 143 terminado) y al final imprime la ruta del informe. Una pasada completa cuesta alrededor de 1,6 USD con una ejecución por caso, así que `--runs 3` supera el tope: filtra con `--case`.
 
 Los resultados quedan en `evals/results/<fecha>/` (`aggregate-result.json` y `report.html`), ignorados por `.gitignore`. El instalador no ejecuta las evals.
 
-Límites del sandbox de `claude plugin eval`: no tiene `AskUserQuestion` ni `EnterPlanMode`, así que los casos comprueban las preguntas por el texto de la respuesta, y `bifrost-plan-mode-route` usa un grader `llm`. `Bash` solo admite comprobaciones de solo lectura. El Mimir de `munin-mimir-empty` es un simulado de `evals/mocks/mimisbrunnr/`.
+Límites del sandbox de `claude plugin eval`: no tiene `AskUserQuestion` ni `EnterPlanMode` (Bifröst sigue en plan mode con el plan en el chat; ver `plan-mode-without-tool`), así que los casos comprueban las preguntas por el texto de la respuesta, y `bifrost-plan-mode-route` usa un grader `llm`. `Bash` solo admite comprobaciones de solo lectura. El Mimir de `munin-mimir-empty` es un simulado de `evals/mocks/mimisbrunnr/`.
 
 ## Medir tokens
 
@@ -420,6 +422,10 @@ Plan mode pasa a ser el camino por defecto para los cambios no mecánicos (OpenS
 
 Menos esfuerzo por defecto para abaratar el gasto: Skuld, Odín, `/bifrost` y Tyr (y sus lentes) pasan a `medium`; Forseti, Hela y Midgard a `low`; el juicio automático de Vár a `sonnet`/`medium`. Heimdall sigue en `opus`/`high`. Nueva escalada en cambios críticos (Heimdall `xhigh`, lentes de Tyr `high`) con pregunta previa o con la marca de crítico, y flag `--critical` en Tyr. Sin cambios incompatibles.
 
+## Cambios en 1.10.1
+
+Plan mode sin `EnterPlanMode`: Bifröst anuncia plan mode y sigue sin reabrir la elección de camino. El anuncio es una línea fija, `Camino: plan mode — <motivo>`, que también abre los mensajes de Odín en ese caso; Odín escribe el plan en el chat y tu sí explícito al plan autoriza a Brokkr y Heimdall (sin archivo de plan no hay vigilancia de Vár). Los graders de `bifrost-plan-mode-*` se ajustan y los dos casos llevan un proyecto de prueba (`case.yaml` + `scaffold.sh`); `tests/evals.sh` pasa `--scaffold`. Sin cambios incompatibles.
+
 ## Pruebas
 
 ```bash
@@ -441,4 +447,4 @@ tsc -p .
 
 `node --test tests/midgard/*.test.mjs` prueba las escenas (librería compartida, reglas, construcción de la página y recogida de GitHub con un `gh` falso en `tests/fixtures/midgard-gh-bin/`) sin red. Node 22 no recorre directorios: usa el patrón de archivos y no `tests/midgard/`.
 
-`evals_test.sh` ejecuta `tests/evals.sh` con un `claude` falso (`tests/fixtures/evals-bin/claude`): comprueba flags, `--no-publish`, el tope de 2 USD y los códigos de salida sin llamadas reales ni coste.
+`evals_test.sh` ejecuta `tests/evals.sh` con un `claude` falso (`tests/fixtures/evals-bin/claude`): comprueba flags, `--no-publish`, `--scaffold`, el tope de 2 USD y los códigos de salida sin llamadas reales ni coste.
