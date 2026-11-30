@@ -43,7 +43,7 @@ export const VAR_REPORT_TOOL = 'mcp__nordic-pantheon__var_report'
 const WATCH = { plugin: 'nordic-pantheon', key: 'watch' } as const
 const LOG = { plugin: 'nordic-pantheon', key: 'log' } as const
 const THREADS = { plugin: 'nordic-pantheon', key: 'threads' } as const
-const JUDGE_MODEL = 'opus'
+const JUDGE_MODEL = 'sonnet'
 const JUDGE_USAGE = { plugin: 'nordic-pantheon', key: 'judgeUsage' } as const
 
 const TICK_MS = 30_000
@@ -652,7 +652,7 @@ async function judge($: Engine, snap: Snapshot, now: number, spent: Spent): Prom
   for (let attempt = 0; attempt < 2 && !verdicts; attempt++) {
     const r = await $.model.complete({
       model: JUDGE_MODEL,
-      effort: 'high',
+      effort: 'medium',
       system: [{ text: criterion, cache: true }],
       prompt,
       maxTokens: 4000,

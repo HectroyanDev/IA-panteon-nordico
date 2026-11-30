@@ -2,7 +2,7 @@
 name: hela
 description: "Trigger: hela, archivar, cerrar change, opsx-archive. Archiva changes OpenSpec completados y sincroniza specs."
 model: sonnet
-effort: medium
+effort: low
 license: Apache-2.0
 metadata:
   author: hectorgonzalez

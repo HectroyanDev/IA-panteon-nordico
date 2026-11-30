@@ -14,21 +14,21 @@ Instala en modo `link`, con Munin sobre Mimisbrunnr y Bifröst como orquestador 
 
 | Especialista | Trabajo | Skill | Dónde corre / modelo / esfuerzo |
 | --- | --- | --- | --- |
-| Bifröst | Orquestar, decidir pasos, entregar | `nordic-pantheon:bifrost` | Global vía `~/.claude/CLAUDE.md` o bajo demanda con `/bifrost` (sesión en global; `opus`, `high` con `/bifrost`) |
-| Odín | Especificar / elicitar requisitos | `nordic-pantheon:odin` | Hilo principal, `opus`, `high` |
+| Bifröst | Orquestar, decidir pasos, entregar | `nordic-pantheon:bifrost` | Global vía `~/.claude/CLAUDE.md` o bajo demanda con `/bifrost` (sesión en global; `opus`, `medium` con `/bifrost`) |
+| Odín | Especificar / elicitar requisitos | `nordic-pantheon:odin` | Hilo principal, `opus`, `medium` |
 | Hugin | Explorar código leyéndolo | `nordic-pantheon:hugin` | Subagente, `sonnet`, `medium` |
 | Hugin-graphify | Explorar código consultando el grafo de graphify | `nordic-pantheon:hugin-graphify` | Subagente, `sonnet`, `low` |
 | Munin (Mimir) | Memoria sobre el MCP `mimisbrunnr` | `nordic-pantheon:munin-mimir` | Subagente, `haiku`, `low` |
 | Munin (memoria) | Memoria nativa de Claude Code | `nordic-pantheon:munin-memory` | Subagente, `haiku`, `low` |
-| Skuld | Planificar (proposal, specs, design, tasks) | `nordic-pantheon:skuld` | Subagente, `opus`, `high` |
+| Skuld | Planificar (proposal, specs, design, tasks) | `nordic-pantheon:skuld` | Subagente, `opus`, `medium` |
 | Brokkr | Implementar | `nordic-pantheon:brokkr` | Subagente, `sonnet`, `medium` |
-| Heimdall | Validar contra la spec | `nordic-pantheon:heimdall` | Subagente, `opus`, `high` |
-| Vár | Vigilar que el trabajo no se desvíe del plan aprobado | `nordic-pantheon:var` (+ módulo `hooks/var.tsx`) | Segundo plano (mod), juicio `opus`, `high`; `/var` en subagente, `opus`, `high` |
+| Heimdall | Validar contra la spec | `nordic-pantheon:heimdall` | Subagente, `opus`, `high` (`xhigh` en cambios críticos) |
+| Vár | Vigilar que el trabajo no se desvíe del plan aprobado | `nordic-pantheon:var` (+ módulo `hooks/var.tsx`) | Segundo plano (mod), juicio `sonnet`, `medium`; `/var` en subagente, `opus`, `high` |
 | Bragi | Documentar | `nordic-pantheon:bragi` | Subagente, `sonnet`, `medium` |
-| Forseti | Commits, ramas, PRs | `nordic-pantheon:forseti` | Hilo principal, `sonnet`, `medium` |
-| Hela | Cerrar un change completado | `nordic-pantheon:hela` | Hilo principal, `sonnet`, `medium` |
-| Tyr | Revisar PRs de GitHub y Bitbucket con comentarios inline; `--auto` publica sin vista previa y `nightly` revisa en lote las PRs pendientes con informe a Slack | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `high` |
-| Midgard | Escena: tus tickets de Jira en curso y sus PRs, en un artifact privado siempre en la misma URL | `nordic-pantheon:midgard` | Hilo principal, `sonnet`, `medium`; refresco por tarea programada local |
+| Forseti | Commits, ramas, PRs | `nordic-pantheon:forseti` | Hilo principal, `sonnet`, `low` |
+| Hela | Cerrar un change completado | `nordic-pantheon:hela` | Hilo principal, `sonnet`, `low` |
+| Tyr | Revisar PRs de GitHub y Bitbucket con comentarios inline; `--auto` publica sin vista previa y `nightly` revisa en lote las PRs pendientes con informe a Slack | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `medium` (lentes `medium`; `high` en PRs críticas) |
+| Midgard | Escena: tus tickets de Jira en curso y sus PRs, en un artifact privado siempre en la misma URL | `nordic-pantheon:midgard` | Hilo principal, `sonnet`, `low`; refresco por tarea programada local |
 
 Bifröst delega la exploración en `hugin` o `hugin-graphify` según `HUGIN_BACKEND` (ver "Cambiar el backend de Hugin").
 
@@ -204,7 +204,9 @@ effort: medium
 ---
 ```
 
-En modo `link` el cambio vale en la siguiente sesión; en modo `marketplace`, tras `./install.sh update`. `effort` admite `low`, `medium`, `high`, `xhigh` y `max`. Odín, Forseti y Hela corren en el hilo principal y también fijan ambos: su `model` rige hasta el final del turno y la sesión recupera el suyo con el siguiente mensaje del humano (tras Hela o Forseti, el resto del turno sigue con `sonnet`). Que el `effort` de una skill del hilo principal se arrastre más allá de la skill no está verificado: se asume que rige al menos mientras está activa. Bifröst global usa el modelo y el esfuerzo de la sesión; `/bifrost` fija `opus` y `high`.
+En modo `link` el cambio vale en la siguiente sesión; en modo `marketplace`, tras `./install.sh update`. `effort` admite `low`, `medium`, `high`, `xhigh` y `max`. Odín, Forseti y Hela corren en el hilo principal y también fijan ambos: su `model` rige hasta el final del turno y la sesión recupera el suyo con el siguiente mensaje del humano (tras Hela o Forseti, el resto del turno sigue con `sonnet`). Que el `effort` de una skill del hilo principal se arrastre más allá de la skill no está verificado: se asume que rige al menos mientras está activa. Bifröst global usa el modelo y el esfuerzo de la sesión; `/bifrost` fija `opus` y `medium`.
+
+**Escalada en cambios críticos.** Si un change, plan o PR toca autenticación o permisos, pagos o dinero, multi-tenant, migraciones de datos o criptografía, Bifröst te pregunta antes de cargar a Heimdall si subirlo a `xhigh` (con un sí, o si marcas el cambio como crítico, se lanza como subagente `opus`/`xhigh`). En una PR así, Tyr te pregunta si subir sus tres lentes a `high` (salvo `--auto`); `--critical` lo aplica sin preguntar.
 
 ## Camino plan mode
 
@@ -262,7 +264,7 @@ Vár comprueba en segundo plano que el trabajo (el hilo principal y los subagent
 
 **Cuándo vigila.** Se activa sola al aprobar un plan con `ExitPlanMode` (el archivo de plan) o al cargar a Brokkr o `/opsx:apply` para un change (su `tasks.md`; si no hay un único change identificable, no se activa y el panel lo anota). Termina al empezar Heimdall o `/opsx:verify`, al archivar, al marcar todas las tareas, al aprobar otro plan o al cerrar la sesión. Sin plan activo no cuenta ni juzga nada.
 
-**Cuándo juzga.** Cuando pasan `VAR_MINUTES` minutos o se hacen `VAR_TOOL_CALLS` llamadas a herramientas (suma de todos los hilos), lo primero que ocurra; después la ventana empieza de nuevo. Una tarea corta no dispara ningún juicio. Cada juicio usa `opus`/`high` sobre el plan y las llamadas de cada hilo (sin resultados de herramientas) y da `alineado`, `menor` o `desvío` por hilo. El criterio está en `skills/var/references/judge.md`.
+**Cuándo juzga.** Cuando pasan `VAR_MINUTES` minutos o se hacen `VAR_TOOL_CALLS` llamadas a herramientas (suma de todos los hilos), lo primero que ocurra; después la ventana empieza de nuevo. Una tarea corta no dispara ningún juicio. Cada juicio usa `sonnet`/`medium` (`/var` a mano sigue en `opus`/`high`) sobre el plan y las llamadas de cada hilo (sin resultados de herramientas) y da `alineado`, `menor` o `desvío` por hilo. El criterio está en `skills/var/references/judge.md`.
 
 **Qué hace con un desvío.** Inyecta en el hilo que se desvió una corrección con plantilla fija (paso que toca y qué dejar de hacer), sin pararlo ni esperarte; un subagente ya terminado se corrige a través del hilo principal. Una corrección solo recuerda el plan: no añade pasos ni autoriza nada. Tras dos correcciones, el siguiente desvío del hilo queda como persistente: no se corrige más y te lo notifica. `menor` solo se registra.
 
@@ -413,6 +415,10 @@ Contratos de traspaso entre especialistas: IDs `REQ-NNN` en los requisitos (escr
 ## Cambios en 1.9.0
 
 Plan mode pasa a ser el camino por defecto para los cambios no mecánicos (OpenSpec solo para capacidades nuevas o comportamiento con spec en `openspec/specs/`), y Bifröst anuncia el camino en una línea sin preguntar. En el flujo OpenSpec, tras el `Sí, confirmo` el cierre se encadena: Brokkr, Heimdall sin preguntar y, con `Veredicto: limpio` (sin CRITICAL ni WARNING) y todas las casillas de `tasks.md` marcadas, Hela archiva sin preguntar; con avisos o casillas pendientes, Hela pregunta; con CRITICAL se vuelve a Brokkr. Hela no archiva si el change declara otro que debe archivarse antes. El commit sigue pidiendo permiso. Heimdall cierra su informe OpenSpec con la línea `Veredicto:`. Cambia el comportamiento por defecto: ya no se te pregunta entre plan mode y OpenSpec, y un change limpio se archiva solo.
+
+## Cambios en 1.10.0
+
+Menos esfuerzo por defecto para abaratar el gasto: Skuld, Odín, `/bifrost` y Tyr (y sus lentes) pasan a `medium`; Forseti, Hela y Midgard a `low`; el juicio automático de Vár a `sonnet`/`medium`. Heimdall sigue en `opus`/`high`. Nueva escalada en cambios críticos (Heimdall `xhigh`, lentes de Tyr `high`) con pregunta previa o con la marca de crítico, y flag `--critical` en Tyr. Sin cambios incompatibles.
 
 ## Pruebas
 

@@ -383,14 +383,14 @@ test('un solo juicio a la vez: las llamadas durante el juicio cuentan en la vent
 
 // ---------------------------------------------------------------- juicio
 
-test('el juicio usa opus/high, judge.md como system y no lleva resultados de herramientas', async ($, on) => {
+test('el juicio usa sonnet/medium, judge.md como system y no lleva resultados de herramientas', async ($, on) => {
   const w = await world($, on)
   await approvePlan($, w)
   await calls($, 40)
   await w.clock.settle()
   const req: any = w.models[0]
-  expect(req.model).toBe('opus')
-  expect(req.effort).toBe('high')
+  expect(req.model).toBe('sonnet')
+  expect(req.effort).toBe('medium')
   expect(JSON.stringify(req.system)).toContain('CRITERIO')
   expect(String(req.prompt)).toContain('Read /work/f0.ts')
 })

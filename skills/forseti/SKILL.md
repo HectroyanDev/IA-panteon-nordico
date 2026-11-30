@@ -2,7 +2,7 @@
 name: forseti
 description: "Trigger: forseti, commit, rama, PR, pull request, git, branch-pr. Gestiona git y PRs con convenciones del equipo."
 model: sonnet
-effort: medium
+effort: low
 license: Apache-2.0
 metadata:
   author: hectorgonzalez

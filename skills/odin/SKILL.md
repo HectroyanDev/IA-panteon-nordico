@@ -2,7 +2,7 @@
 name: odin
 description: "Trigger: odin, requisitos, no presupongas, pregunta, elicitation, skill repetitiva. Extrae requisitos sin asumir y crea skills cuando el trabajo se repite."
 model: opus
-effort: high
+effort: medium
 license: Apache-2.0
 metadata:
   author: hectorgonzalez
