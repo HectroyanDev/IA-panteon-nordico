@@ -77,6 +77,8 @@ ARGS=(plugin eval "$REPO_DIR" --trust-plugin --no-publish --max-cost-usd "$MAX_C
   --runs "$RUNS" --ablation "$ABLATION")
 [ -n "$CASE_GLOB" ] && ARGS+=(--case "$CASE_GLOB")
 ARGS+=(--allow-tools "${ALLOWED_TOOLS[@]}")
+# Los casos con case.yaml preparan su proyecto de prueba con un scaffold propio del repo.
+ARGS+=(--scaffold)
 
 claude "${ARGS[@]}"
 RC=$?

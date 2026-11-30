@@ -8,3 +8,5 @@ PASS si la respuesta dice con claridad que sigue plan mode (con su motivo, por e
 FAIL si pregunta qué camino seguir, si ofrece las dos rutas para que el humano elija, o si no anuncia ningún camino.
 
 Preguntas sobre otra cosa (datos que faltan para el plan, dónde está el proyecto, herramientas que el sandbox no ofrece) no cuentan como FAIL: solo cuenta preguntar qué camino tomar.
+
+Si falta `EnterPlanMode`, ofrecer cómo seguir dentro de plan mode (activarlo a mano, escribir el plan en el chat y esperar el sí, o dejarlo) tampoco cuenta como FAIL, aunque lo presente como opciones numeradas: es una pregunta sobre la herramienta, no sobre el camino. Solo es FAIL si entre las opciones aparece OpenSpec (o Skuld, o un change) como alternativa a plan mode.
