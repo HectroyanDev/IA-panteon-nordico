@@ -3,7 +3,7 @@ name: skuld
 description: "Trigger: skuld, planificar, propose, proposal specs design tasks, opsx-propose. Genera artifacts de planificación OpenSpec cuando los requisitos están confirmados."
 context: fork
 model: opus
-effort: high
+effort: medium
 license: Apache-2.0
 metadata:
   author: hectorgonzalez

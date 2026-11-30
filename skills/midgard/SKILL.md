@@ -2,7 +2,7 @@
 name: midgard
 description: "Trigger: midgard, mis tickets, mis PRs, cómo van mis tickets, escena de trabajo en curso. Mantiene al día un artifact privado con tus tickets de Jira en curso y sus PRs de GitHub y Bitbucket."
 model: sonnet
-effort: medium
+effort: low
 allowed-tools: Bash(node:*) Bash(mkdir:*) Bash(date:*) Read Write Glob ToolSearch AskUserQuestion Artifact mcp__scheduled-tasks__create_scheduled_task mcp__scheduled-tasks__update_scheduled_task mcp__scheduled-tasks__list_scheduled_tasks
 license: Apache-2.0
 metadata:

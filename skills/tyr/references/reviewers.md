@@ -1,6 +1,6 @@
 # Lentes de revisión
 
-Lanza las tres en un solo mensaje con `Agent` (`subagent_type: general-purpose`). Los subagentes no ven la conversación: el brief lleva todo.
+Lanza las tres en un solo mensaje con `Agent` (`subagent_type: general-purpose`, `model: opus`) y con `effort` explícito: `effort: medium` por defecto, `effort: high` si el humano pasó `--critical` o aceptó subir el esfuerzo tras la comprobación de la lista crítica (paso 2c de `SKILL.md`). Las tres lentes llevan siempre el mismo valor. Los subagentes no ven la conversación: el brief lleva todo.
 
 ## Brief común (para cada lente)
 

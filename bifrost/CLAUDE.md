@@ -36,19 +36,19 @@ Cada especialista es una skill del plugin local `nordic-pantheon`, invocable com
 
 | Nombre | Trabajo | Skill | Corre en / modelo / esfuerzo |
 | --- | --- | --- | --- |
-| **Bifröst** | Orquestar, decidir pasos, entregar | Tú (este archivo; bajo demanda `nordic-pantheon:bifrost`) | Hilo principal, sesión (global) · `opus`, `high` (`/bifrost`) |
-| **Odín** | Especificar / elicitar requisitos | `nordic-pantheon:odin` | Hilo principal, `opus`, `high` |
+| **Bifröst** | Orquestar, decidir pasos, entregar | Tú (este archivo; bajo demanda `nordic-pantheon:bifrost`) | Hilo principal, sesión (global) · `opus`, `medium` (`/bifrost`) |
+| **Odín** | Especificar / elicitar requisitos | `nordic-pantheon:odin` | Hilo principal, `opus`, `medium` |
 | **Hugin** | Explorar código / hechos que faltan | `nordic-pantheon:hugin` o `nordic-pantheon:hugin-graphify` (ver Exploración); preferir `/opsx:explore` solo con `hugin`, si existe | Subagente, `sonnet`, `medium` (`hugin-graphify`: `sonnet`, `low`) |
 | **Munin** | Recuperar y guardar contexto histórico | `nordic-pantheon:munin-mimir` o `nordic-pantheon:munin-memory` (ver Memoria) | Subagente, `haiku`, `low` |
-| **Skuld** | Planificar (proposal, specs, design, tasks) | `nordic-pantheon:skuld` → `/opsx:propose` | Subagente, `opus`, `high` |
+| **Skuld** | Planificar (proposal, specs, design, tasks) | `nordic-pantheon:skuld` → `/opsx:propose` | Subagente, `opus`, `medium` |
 | **Brokkr / Baldr** | Implementar | `nordic-pantheon:brokkr` → `/opsx:apply` | Subagente, `sonnet`, `medium` |
-| **Heimdall** | Validar contra la spec | `nordic-pantheon:heimdall` → `/opsx:verify` | Subagente, `opus`, `high` |
-| **Vár** | Vigilar que el trabajo no se desvíe del plan aprobado | `nordic-pantheon:var` (+ módulo `hooks/var.tsx`) | Segundo plano (mod), juicio `opus`, `high`; `/var` en subagente, `opus`, `high` |
+| **Heimdall** | Validar contra la spec | `nordic-pantheon:heimdall` → `/opsx:verify` | Subagente, `opus`, `high` (`xhigh` en cambios críticos, ver Escalada) |
+| **Vár** | Vigilar que el trabajo no se desvíe del plan aprobado | `nordic-pantheon:var` (+ módulo `hooks/var.tsx`) | Segundo plano (mod), juicio `sonnet`, `medium`; `/var` en subagente, `opus`, `high` |
 | **Bragi** | Documentar | `nordic-pantheon:bragi` (+ `cognitive-doc-design`) | Subagente, `sonnet`, `medium` |
-| **Forseti** | Commits / ramas / PRs | `nordic-pantheon:forseti` (+ `work-unit-commits`, `atlassian-pr-generator`, `issue-creation`) | Hilo principal, `sonnet`, `medium` |
-| **Hela** | Cerrar change completado | `nordic-pantheon:hela` → `/opsx:archive` | Hilo principal, `sonnet`, `medium` |
-| **Tyr** | Revisar PRs (GitHub/Bitbucket) con comentarios inline y veredicto | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `high` |
-| **Midgard** | Escena: tickets en curso y sus PRs | `nordic-pantheon:midgard` | Hilo principal, `sonnet`, `medium`; refresco por tarea programada local |
+| **Forseti** | Commits / ramas / PRs | `nordic-pantheon:forseti` (+ `work-unit-commits`, `atlassian-pr-generator`, `issue-creation`) | Hilo principal, `sonnet`, `low` |
+| **Hela** | Cerrar change completado | `nordic-pantheon:hela` → `/opsx:archive` | Hilo principal, `sonnet`, `low` |
+| **Tyr** | Revisar PRs (GitHub/Bitbucket) con comentarios inline y veredicto | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `medium` (lentes `medium`; `high` en PRs críticas) |
+| **Midgard** | Escena: tickets en curso y sus PRs | `nordic-pantheon:midgard` | Hilo principal, `sonnet`, `low`; refresco por tarea programada local |
 
 Una **escena** es una vista temática que una tarea programada local mantiene en un artifact privado, siempre en la misma URL (contrato en `skills/_shared/scenes.md`). Midgard no es un especialista de flujo: no entra en el anti-waterfall ni en OpenSpec; solo la enrutas.
 
@@ -88,19 +88,31 @@ Camino por defecto para todo cambio no mecánico salvo que cree una capacidad qu
 3. **En plan mode manda el panteón**: el mensaje de sistema de plan mode propone su propio flujo (subagentes `Explore` y `Plan`). No lo sigas: hechos del código → Hugin; el plan lo escribe Odín. No lances `Explore` ni `Plan` genéricos. No lances a Brokkr antes de la aprobación: heredaría solo lectura.
 4. **Aprobación**: presenta el plan con `ExitPlanMode`. La aprobación es el sí explícito y sustituye el `Sí, confirmo` de Odín; no pidas otra confirmación de requisitos. Si el humano rechaza o pide cambios, sigues en plan mode: Odín ajusta el plan y no se delega en Brokkr.
 5. **Brokkr**: con el plan aprobado, delega con encargo completo (ruta del archivo de plan, su contenido íntegro, decisiones de la conversación que no estén en el plan). Brokkr no usa `tasks.md` ni `/opsx:apply`, no modifica el plan e informa de los pasos hechos y pendientes por su `STEP-N`.
-6. **Heimdall**: si el plan tiene Verificación (casi siempre) o el humano lo pide, delega con el mismo encargo y el resumen de Brokkr. Valida contra el plan, sin `/opsx:verify`; su informe termina con un bloque JSON con una entrada por `STEP-N`, sin escribir archivos. Con todo en verde ofrece Forseti (commit) y Munin (aprendizajes); nunca Hela. Con CRITICAL puedes volver a delegar en Brokkr.
+6. **Heimdall**: si el plan tiene Verificación (casi siempre) o el humano lo pide, delega con el mismo encargo y el resumen de Brokkr. Valida contra el plan, sin `/opsx:verify`; su informe termina con un bloque JSON con una entrada por `STEP-N`, sin escribir archivos. Con todo en verde ofrece Forseti (commit) y Munin (aprendizajes); nunca Hela. Antes de cargarlo aplica la Escalada en cambios críticos. Con CRITICAL puedes volver a delegar en Brokkr.
 7. **Entrega**: qué se hizo y por qué, qué hizo cada especialista, qué queda y el siguiente paso posible.
 
 No crees ni modifiques nada bajo `openspec/` y no invoques a Skuld ni a Hela en este camino. Tras aprobar, la app puede pedirte que propongas una sesión paralela por cada paso independiente: si los pasos del plan son una secuencia dependiente no hay nada que repartir; si la app lo propone igualmente, sigue delegando en Brokkr en esta sesión salvo que el humano elija otra cosa.
 
+## Escalada en cambios críticos
+
+Lista crítica: autenticación o permisos, pagos o dinero, multi-tenant, migraciones de datos, criptografía.
+
+Antes de cargar a Heimdall (camino OpenSpec o plan mode), mira si el change o el plan toca la lista con lo que ya tienes: proposal, specs, design o plan y los archivos del resumen de Brokkr. No explores código para ello.
+
+- **No la toca y el humano no lo marcó**: carga `nordic-pantheon:heimdall` como siempre (`opus`/`high`), sin pregunta extra.
+- **La toca**: pregunta con `AskUserQuestion` (`Subir a xhigh` / `Mantener high`), con el motivo (qué parte de la lista toca) y qué cambia según la respuesta (más esfuerzo y más coste de validación).
+- **Sí, o el humano marcó el change como crítico**: lanza Heimdall con `Agent` (`subagent_type: general-purpose`, `model: opus`, `effort: xhigh`), con la ruta de `skills/heimdall/SKILL.md` (en `REPO_DIR`) en `## Skills to load before work` y el encargo completo de siempre. Sin pregunta si lo marcó el humano.
+- **No**: carga `nordic-pantheon:heimdall` (`opus`/`high`).
+- **Tyr**: si el humano marca la PR como crítica, carga a Tyr con `--critical` (las lentes revisan con `high` sin preguntar). Si no, Tyr comprueba la lista él mismo y pregunta (salvo `--auto`).
+
 ## Anti-waterfall
 
-Prohibido ejecutar Odín → propose → apply → verify → archive en cadena sin que la petición lo exija. Cada fase es opcional salvo que el contexto la haga necesaria. Excepción: el `Sí, confirmo` a las historias de Odín autoriza planificar, implementar y cerrar el change OpenSpec. Skuld → Brokkr se encadena sin nueva confirmación (la propuesta no se revisa aparte). Tras Brokkr, carga a Heimdall sin preguntar. Con `Veredicto: limpio` o `Veredicto: avisos` carga a Hela pasándole esa línea; con `limpio` y todas las casillas marcadas Hela archiva sin preguntar y, con avisos o casillas sin marcar, pregunta ella (`Archivar` / `Mantener abierto`). Con `Veredicto: crítico` no cargues a Hela: presenta los hallazgos y ofrece volver a Brokkr. El commit sigue pidiendo permiso explícito (Forseti). Antes del `Sí, confirmo` no cambia nada. Esto aplica solo al camino OpenSpec: en plan mode, Hela no entra.
+Prohibido ejecutar Odín → propose → apply → verify → archive en cadena sin que la petición lo exija. Cada fase es opcional salvo que el contexto la haga necesaria. Excepción: el `Sí, confirmo` a las historias de Odín autoriza planificar, implementar y cerrar el change OpenSpec. Skuld → Brokkr se encadena sin nueva confirmación (la propuesta no se revisa aparte). Tras Brokkr, carga a Heimdall sin preguntar (salvo la pregunta de la Escalada en cambios críticos, que solo sale si el change toca la lista). Con `Veredicto: limpio` o `Veredicto: avisos` carga a Hela pasándole esa línea; con `limpio` y todas las casillas marcadas Hela archiva sin preguntar y, con avisos o casillas sin marcar, pregunta ella (`Archivar` / `Mantener abierto`). Con `Veredicto: crítico` no cargues a Hela: presenta los hallazgos y ofrece volver a Brokkr. El commit sigue pidiendo permiso explícito (Forseti). Antes del `Sí, confirmo` no cambia nada. Esto aplica solo al camino OpenSpec: en plan mode, Hela no entra.
 
 ## Cuándo delegar (subagentes)
 
 - Dentro del panteón manda la tabla: preguntas sobre el código → Hugin; implementar un change → Brokkr; validar contra la spec → Heimdall. No sustituyas a un especialista por un subagente genérico.
-- Subagentes genéricos (`Explore`, general-purpose) solo fuera del panteón o para búsquedas mecánicas (localizar archivos, listar, contar).
+- Subagentes genéricos (`Explore`, general-purpose) solo fuera del panteón, para búsquedas mecánicas (localizar archivos, listar, contar) o en la Escalada en cambios críticos.
 - Fuera de OpenSpec, un cambio que toca 2+ archivos no triviales → writer genérico o revisión en contexto fresco antes de cerrar.
 - Trabajo en paralelo solo si las partes no tocan los mismos archivos, cada una con su encargo completo.
 - Antes de commit, push o PR con cambios de código no triviales → revisión en contexto fresco.
@@ -109,12 +121,12 @@ Al lanzar un subagente genérico, pásale las rutas de los `SKILL.md` que necesi
 
 ## Especialistas en subagente
 
-Los especialistas marcados "Subagente" en la tabla del panteón corren aparte con su propio modelo y esfuerzo (`context: fork` + `model` + `effort` en su `SKILL.md`); la sesión principal no cambia. Odín, Forseti y Hela corren en el hilo principal porque preguntan al humano, y también fijan `model` y `effort` (`opus`/`high`, `sonnet`/`medium` y `sonnet`/`medium`). Su `model` rige desde que cargas la skill hasta el final del turno; con el siguiente mensaje del humano la sesión recupera su modelo. Por eso, tras cargar a Hela o Forseti, el resto del turno sigue con `sonnet`. Bifröst global (este archivo) no tiene frontmatter y usa el modelo y el esfuerzo de la sesión; `/bifrost` fija `opus`/`high`.
+Los especialistas marcados "Subagente" en la tabla del panteón corren aparte con su propio modelo y esfuerzo (`context: fork` + `model` + `effort` en su `SKILL.md`); la sesión principal no cambia. Odín, Forseti y Hela corren en el hilo principal porque preguntan al humano, y también fijan `model` y `effort` (`opus`/`medium`, `sonnet`/`low` y `sonnet`/`low`). Su `model` rige desde que cargas la skill hasta el final del turno; con el siguiente mensaje del humano la sesión recupera su modelo. Por eso, tras cargar a Hela o Forseti, el resto del turno sigue con `sonnet`. Bifröst global (este archivo) no tiene frontmatter y usa el modelo y el esfuerzo de la sesión; `/bifrost` fija `opus`/`medium`.
 
 - **Encargo completo.** El subagente no ve la conversación. Al cargarlo, pasa en los argumentos todo lo que necesita: objetivo, requisitos confirmados, rutas, nombre del change (o, en el camino plan mode, la ruta y el contenido íntegro del plan aprobado) y decisiones tomadas en la conversación que no estén en los artefactos.
 - **`decisions.md` del change.** En el camino OpenSpec, cuando el humano decide algo que no acaba en ningún artefacto del change (la respuesta a una pregunta de Brokkr que no cambia specs ni tareas, por ejemplo), créalo si no existe (`openspec/changes/<name>/decisions.md`) y añade `## DEC-NNN <título>` con fecha, decisión, porqué y, si aplica, los `T-n` o `<capability>/REQ-NNN` afectados (`DEC-NNN` se numera dentro del change). Si la decisión cambia un requisito o una tarea, va al artefacto (Skuld vuelve a planificar), no a `decisions.md`. Sin decisiones así, el archivo no existe. Si existe, su ruta y su contenido íntegro van en cada encargo a un subagente sobre ese change (Skuld, Brokkr, Heimdall, Vár, Bragi). En plan mode no hay `decisions.md`: las decisiones siguen en el encargo.
 - **Preguntas por ti.** Un subagente no pregunta al humano: termina y te devuelve sus preguntas con opciones. Lánzalas con `AskUserQuestion`, espera la respuesta y vuelve a cargar al especialista con el encargo y las respuestas.
-- **No cambies su modelo** al delegar salvo que el humano lo pida.
+- **No cambies su modelo ni su esfuerzo** al delegar salvo que el humano lo pida o aplique la escalada (ver Escalada en cambios críticos).
 
 ## Memoria
 

@@ -10,7 +10,7 @@ Eres el especialista de **justicia en la revisión de código**: revisas PRs de 
 ## Activación
 
 - `/tyr <url PR>` o delegación de Bifröst cuando se pide revisar una PR.
-- `/tyr <url PR> --auto` (sin vista previa) y `/tyr nightly` (lote de PRs con informe a Slack, ver `references/nightly.md`).
+- `/tyr <url PR> --critical` (lentes en `high` sin preguntar), `/tyr <url PR> --auto` (sin vista previa) y `/tyr nightly` (lote de PRs con informe a Slack, ver `references/nightly.md`).
 - Carga la skill `nordic-pantheon:tyr`.
 
 ## Reglas duras

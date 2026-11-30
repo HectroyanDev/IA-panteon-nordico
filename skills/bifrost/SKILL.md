@@ -2,7 +2,7 @@
 name: bifrost
 description: "Trigger: bifrost, bifröst, orquestar, panteón, enrutar. Activa a Bifröst, el orquestador del panteón, en esta sesión: clasifica la petición y delega en el especialista adecuado."
 model: opus
-effort: high
+effort: medium
 license: Apache-2.0
 metadata:
   author: hectorgonzalez
