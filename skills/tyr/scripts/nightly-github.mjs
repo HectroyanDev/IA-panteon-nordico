@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Recoge las PRs de GitHub candidatas del modo `nightly` de Tyr con `gh` (solo lectura) y escribe JSON normalizado.
-// Uso: node nightly-github.mjs --owner <org> --out <archivo>
+// Uso: node nightly-github.mjs --owner <org> --out <archivo> [--only <archivo>]
+// `--only`: JSON con una lista de URLs (o el `gate.json` del filtro previo) que limita la recogida a esas PRs.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -64,7 +65,7 @@ export function isOwnPr(view, me, selfName) {
 }
 
 /** Lee `git config --global --get user.name` (ejecutor aparte de gh, inyectable). Cadena vacía si falla. */
-function readSelfName(runGit) {
+export function readSelfName(runGit) {
   try {
     const r = runGit("git", ["config", "--global", "--get", "user.name"], { encoding: "utf8" });
     return r.error || r.status !== 0 ? "" : String(r.stdout ?? "").trim();
@@ -101,8 +102,24 @@ export function normalizePr({ view, repo, me, files, reviews, issueComments }) {
   };
 }
 
-/** Devuelve { source, ok, fetchedAt, me, selfName, ownRecreated, prs, errors } (en fallo: { source, ok: false, fetchedAt, error, prs: [] }). `run` permite inyectar un ejecutor en pruebas. */
-export function collect({ owner, now = new Date(), run = spawnSync, runGit = spawnSync } = {}) {
+/**
+ * Lee el archivo de `--only`: un array de URLs, o un objeto `{ changed: [urls], fullSources?: ["github"|"bitbucket"] }` (el `gate.json`).
+ * Devuelve { urls: Set, full: Set }. Lanza si no se puede leer, no es válido o no deja nada que recoger.
+ */
+export function loadOnly(file) {
+  let j;
+  try { j = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { throw new Error(`--only: no se pudo leer ${file}: ${e.code ?? e.message}`); }
+  const list = Array.isArray(j) ? j : j?.changed;
+  const full = Array.isArray(j) ? [] : j?.fullSources ?? [];
+  if (!Array.isArray(list) || !Array.isArray(full) || ![...list, ...full].every((x) => typeof x === "string")) {
+    throw new Error(`--only: ${file} no tiene el formato esperado (array de URLs u objeto con "changed")`);
+  }
+  if (list.length === 0 && full.length === 0) throw new Error(`--only: ${file} está vacío, no hay PRs que recoger`);
+  return { urls: new Set(list), full: new Set(full) };
+}
+
+/** Devuelve { source, ok, fetchedAt, me, selfName, ownRecreated, prs, errors } (en fallo: { source, ok: false, fetchedAt, error, prs: [] }). `run` permite inyectar un ejecutor en pruebas. `only` (de `loadOnly`) limita las PRs antes de las llamadas por PR, salvo que su `full` incluya "github". */
+export function collect({ owner, only, now = new Date(), run = spawnSync, runGit = spawnSync } = {}) {
   const fetchedAt = now.toISOString();
   const fail = (error) => ({ source: "github", ok: false, fetchedAt, error, prs: [] });
   if (!owner || !SLUG.test(owner)) return fail("falta o no es válido --owner");
@@ -124,7 +141,9 @@ export function collect({ owner, now = new Date(), run = spawnSync, runGit = spa
   const prs = [];
   const errors = [];
   const ownRecreated = [];
+  const filtered = only && !only.full?.has("github");
   for (const item of found.values()) {
+    if (filtered && !only.urls.has(item.url)) continue;
     const repo = item.repository?.nameWithOwner ?? /github\.com\/([^/]+\/[^/]+)\//.exec(item.url)?.[1];
     const [o, name] = (repo ?? "").split("/");
     if (!SLUG.test(o ?? "") || !SLUG.test(name ?? "")) { errors.push(`repositorio desconocido en ${item.url}`); continue; }
@@ -161,7 +180,8 @@ function main(argv) {
   }
   if (!args.out) throw new Error("falta --out");
   if (!args.owner) throw new Error("falta --owner");
-  const env = collect({ owner: args.owner });
+  const only = args.only ? loadOnly(args.only) : undefined; // si falla, no se recoge nada
+  const env = collect({ owner: args.owner, only });
   fs.mkdirSync(path.dirname(path.resolve(args.out)), { recursive: true });
   fs.writeFileSync(args.out, `${JSON.stringify(env, null, 2)}\n`);
   process.stdout.write(`${JSON.stringify({ out: args.out, ok: env.ok, error: env.error ?? null, prs: env.prs.length, errors: env.errors ?? [] })}\n`);

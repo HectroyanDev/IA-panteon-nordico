@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { collect, normalizePr, recreatedAuthor, normalizeName, isOwnPr, assertReadOnly, TYR_SIGNATURE, TOO_LARGE_MARKER } from "../../skills/tyr/scripts/nightly-github.mjs";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { collect, loadOnly, normalizePr, recreatedAuthor, normalizeName, isOwnPr, assertReadOnly, TYR_SIGNATURE, TOO_LARGE_MARKER } from "../../skills/tyr/scripts/nightly-github.mjs";
 
 const nd = (arr) => arr.map((x) => JSON.stringify(x)).join("\n");
 const view = (n, over = {}) => ({ number: n, title: `PR ${n}`, isDraft: false, headRefOid: `head${n}`, author: { login: "ana" }, createdAt: `2026-11-0${n}T10:00:00Z`, url: `https://github.com/Casfid/r/pull/${n}`, state: "OPEN", headRefName: `b${n}`, ...over });
@@ -122,4 +126,47 @@ test("collect: descarta la recreada con el nombre del humano, mantiene la de otr
   assert.equal(broken.selfName, "");
   assert.deepEqual(broken.prs.map((p) => p.number), [1, 2, 3]);
   assert.deepEqual(broken.ownRecreated, []);
+});
+
+const tmpFile = (content) => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "tyr-only-")), "only.json");
+  fs.writeFileSync(f, typeof content === "string" ? content : JSON.stringify(content));
+  return f;
+};
+
+test("collect --only: no llama a pr view, files, reviews ni comments de las PRs fuera de la lista", () => {
+  const { run, calls } = fakeGh();
+  const env = collect({ owner: "Casfid", only: loadOnly(tmpFile([view(2).url])), run });
+  assert.deepEqual(env.prs.map((p) => p.number), [2]);
+  const joined = calls.map((a) => a.join(" "));
+  for (const n of [1, 3]) {
+    assert.ok(!joined.some((c) => c.includes(`pull/${n}`) || c.includes(`pulls/${n}/`) || c.includes(`issues/${n}/`)), `PR ${n} no debía consultarse`);
+  }
+  assert.ok(joined.some((c) => c.includes("pulls/2/files")) && joined.some((c) => c.includes("pulls/2/reviews")) && joined.some((c) => c.includes("issues/2/comments")));
+});
+
+test("collect --only: acepta el gate.json (changed) y fullSources con github desactiva el filtro", () => {
+  const gate = { work: true, changed: [view(1).url], fullSources: [] };
+  assert.deepEqual(collect({ owner: "Casfid", only: loadOnly(tmpFile(gate)), run: fakeGh().run }).prs.map((p) => p.number), [1]);
+  const full = { work: true, changed: [], fullSources: ["github"] };
+  assert.deepEqual(collect({ owner: "Casfid", only: loadOnly(tmpFile(full)), run: fakeGh().run }).prs.map((p) => p.number), [1, 2]);
+  const bbOnly = { work: true, changed: [], fullSources: ["bitbucket"] };
+  assert.deepEqual(collect({ owner: "Casfid", only: loadOnly(tmpFile(bbOnly)), run: fakeGh().run }).prs, []);
+});
+
+test("loadOnly: archivo vacío, inválido o ausente da error claro", () => {
+  assert.throws(() => loadOnly(tmpFile([])), /vacío/);
+  assert.throws(() => loadOnly(tmpFile({ changed: [], fullSources: [] })), /vacío/);
+  assert.throws(() => loadOnly(tmpFile("no json")), /no se pudo leer/);
+  assert.throws(() => loadOnly(tmpFile({ foo: 1 })), /formato/);
+  assert.throws(() => loadOnly(tmpFile([1, 2])), /formato/);
+  assert.throws(() => loadOnly("/no/existe.json"), /no se pudo leer/);
+});
+
+test("CLI --only inválido: sale con error y no escribe la recogida", () => {
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "tyr-only-")), "gh.json");
+  const r = spawnSync("node", ["skills/tyr/scripts/nightly-github.mjs", "--owner", "Casfid", "--out", out, "--only", tmpFile([])], { encoding: "utf8" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /vacío/);
+  assert.equal(fs.existsSync(out), false);
 });
