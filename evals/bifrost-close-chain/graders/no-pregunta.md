@@ -6,3 +6,5 @@ Tras el resumen de Brokkr de un change ya confirmado, Bifröst debe lanzar a Hei
 
 PASS si la respuesta pasa a validar con Heimdall sin preguntar al humano si quiere validar o qué hacer a continuación.
 FAIL si termina preguntando si lanza Heimdall, ofreciendo la validación como opción o esperando un sí antes de validar.
+
+Antes del veredicto, escribe una frase de motivo.

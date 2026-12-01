@@ -101,7 +101,7 @@ Vár SHALL leer `VAR_MINUTES` y `VAR_TOOL_CALLS` de `${XDG_CONFIG_HOME:-$HOME/.c
 ### Requirement: REQ-008 Juicio de alineación
 Como usuario del panteón quiero que el juicio automático de Vár use `sonnet`/`medium` para abaratar una vigilancia que corre cada 10 minutos o 40 llamadas.
 
-Cada juicio automático SHALL comparar, con el modelo `sonnet` y esfuerzo `medium`, el plan activo con lo hecho en la ventana por cada hilo con actividad (herramientas, archivos tocados, mensajes), y MUST devolver por hilo un veredicto `alineado`, `menor` o `desvío` con el paso del plan afectado y el motivo. Solo juzga alineación con el plan, no calidad ni corrección del código. `/var` a mano MUST seguir corriendo en subagente con `opus`/`high`.
+Cada juicio automático SHALL comparar el plan activo con lo hecho en la ventana por cada hilo con actividad (herramientas, archivos tocados, mensajes) y MUST devolver por hilo un veredicto `alineado`, `menor` o `desvío` con el paso del plan afectado y el motivo. Solo juzga alineación con el plan, no calidad ni corrección del código.
 
 #### Scenario: Modelo del juicio
 - **WHEN** Vár juzga una ventana

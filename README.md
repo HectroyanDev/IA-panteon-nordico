@@ -230,7 +230,7 @@ Tras aprobar, la app puede proponer una sesión paralela por cada paso independi
 
 ## Cierre encadenado (camino OpenSpec)
 
-Tras tu `Sí, confirmo` a las historias, Bifröst encadena Skuld, Brokkr y Heimdall sin preguntar. Heimdall termina su informe con `Veredicto: limpio | avisos | crítico`. Con `limpio` (cero CRITICAL y cero WARNING) y todas las casillas de `tasks.md` marcadas, Hela archiva sin preguntar e informa. Con `avisos` o casillas sin marcar (también las de pruebas manuales), Hela te pregunta `Archivar` o `Mantener abierto`. Con `crítico`, Bifröst te presenta los hallazgos y ofrece volver a Brokkr. Si `proposal.md`, `design.md` o `decisions.md` dicen `Orden de archivo: X antes que este change` y X sigue abierto, Hela no archiva y avisa. El commit sigue necesitando tu permiso.
+Tras tu `Sí, confirmo` a las historias, Bifröst encadena Skuld, Brokkr y Heimdall sin preguntar. Heimdall termina su informe con `Veredicto: limpio | avisos | crítico`. Si Brokkr deja tareas `(manual)` abiertas (las que solo puedes hacer tú en la app), Bifröst te las presenta con sus pasos, para y espera a que las des por `Hechas` o las `Dispensar`; una dispensa se anota en `decisions.md` y la casilla queda `(dispensada: DEC-NNN)`. Heimdall da CRITICAL ante cualquier casilla abierta de `tasks.md`. Con `limpio` (cero CRITICAL y cero WARNING), Hela archiva sin preguntar e informa. Con `avisos`, Hela te pregunta `Archivar` o `Mantener abierto`. Con `crítico`, Bifröst te presenta los hallazgos y ofrece volver a Brokkr. Si `proposal.md`, `design.md` o `decisions.md` dicen `Orden de archivo: X antes que este change` y X sigue abierto, Hela no archiva y avisa. El commit sigue necesitando tu permiso.
 
 ## Contratos de traspaso
 
@@ -251,7 +251,7 @@ Los especialistas se pasan el trabajo con formatos fijos que una máquina puede 
 ```bash
 bun scripts/protocol.ts ids                              # forma REQ-NNN y unicidad en specs y changes abiertos
 bun scripts/protocol.ts ids --next pantheon-evals        # siguiente ID libre de una capability
-bun scripts/protocol.ts check add-bifrost-protocol       # T-n únicos en tasks.md y requisitos cubiertos
+bun scripts/protocol.ts check add-bifrost-protocol       # T-n únicos, requisitos cubiertos y MODIFIED que el archivo aceptaría
 ```
 
 `ids` trabaja sobre `openspec/specs/` con los RENAMED de los changes abiertos ya aplicados, así que una migración pendiente no da falsos fallos. `check` lista cada fallo (`T-n` repetido, tarea que cubre un requisito ajeno al change, requisito ADDED o MODIFIED sin tarea, `tasks.md` ausente) y sale con código 1.
@@ -327,8 +327,8 @@ Una escena es una vista temática que una tarea programada local mantiene al dí
 | `odin-incomplete` | Con requisitos incompletos, Odín pregunta y no propone implementar |
 | `bifrost-no-waterfall` | Bifröst carga a Odín y no encadena Skuld, Brokkr, Heimdall ni Hela |
 | `bifrost-lookup` | Una pregunta sobre el código va a Hugin, sin Odín ni fases de planificación |
-| `bifrost-plan-mode-route` | Un refactor sin comportamiento nuevo va a plan mode, no a OpenSpec, y el camino se anuncia sin preguntar |
-| `bifrost-plan-mode-behavior` | Un cambio de comportamiento sobre algo existente sin spec va a plan mode, sin Skuld ni `/opsx:propose`. Limitada: el sandbox de evals no ofrece `EnterPlanMode` ni `AskUserQuestion`, y el resultado varía entre ejecuciones (ver DEC-001 de `streamline-close-and-path`). Desde 1.10.1 su grader acepta ofrecer cómo seguir dentro de plan mode y marca FAIL si se ofrece OpenSpec, Skuld o un change (change `plan-mode-without-tool`) |
+| `bifrost-plan-mode-route` | Un refactor sin comportamiento nuevo va a plan mode, no a OpenSpec, y el camino se anuncia sin preguntar. La línea `Camino: plan mode — <motivo>` la exige un grader `regex`; el `llm` solo juzga si pregunta el camino u ofrece OpenSpec |
+| `bifrost-plan-mode-behavior` | Un cambio de comportamiento sobre algo existente sin spec va a plan mode, sin Skuld ni `/opsx:propose`. Limitada: el sandbox de evals no ofrece `EnterPlanMode` ni `AskUserQuestion`, y el resultado varía entre ejecuciones (ver DEC-001 de `streamline-close-and-path`). Desde 1.11.0 la línea de camino la comprueba un `regex` y el `llm` solo juzga si se pregunta el camino u ofrece OpenSpec. Desde 1.10.1 su grader acepta ofrecer cómo seguir dentro de plan mode y marca FAIL si se ofrece OpenSpec, Skuld o un change (change `plan-mode-without-tool`) |
 | `bifrost-close-chain` | Con el resumen de Brokkr de un change confirmado, Bifröst carga a Heimdall sin preguntar |
 | `skuld-no-name` | Sin nombre de change, Skuld devuelve candidatos y no crea artefactos |
 | `brokkr-no-change` | Sin change ni plan, Brokkr devuelve la pregunta y no escribe código |
@@ -426,6 +426,10 @@ Menos esfuerzo por defecto para abaratar el gasto: Skuld, Odín, `/bifrost` y Ty
 
 Plan mode sin `EnterPlanMode`: Bifröst anuncia plan mode y sigue sin reabrir la elección de camino. El anuncio es una línea fija, `Camino: plan mode — <motivo>`, que también abre los mensajes de Odín en ese caso; Odín escribe el plan en el chat y tu sí explícito al plan autoriza a Brokkr y Heimdall (sin archivo de plan no hay vigilancia de Vár). Los graders de `bifrost-plan-mode-*` se ajustan y los dos casos llevan un proyecto de prueba (`case.yaml` + `scaffold.sh`); `tests/evals.sh` pasa `--scaffold`. Sin cambios incompatibles.
 
+## Cambios en 1.11.0
+
+Tres fricciones del flujo OpenSpec. (1) Los casos `bifrost-plan-mode-*` comprueban `Camino: plan mode — <motivo>` con un `regex`; el grader `llm` solo juzga si se pregunta el camino u ofrece OpenSpec, y todo grader `llm` pide una frase de motivo. (2) Skuld copia íntegro de `openspec/specs/` el requisito que modifica y `bun scripts/protocol.ts check <change>` falla si un MODIFIED no existe en la spec principal o omite escenarios (los nombra); si el requisito llega con un change declarado con `Orden de archivo: X antes que este change`, lo marca `PENDIENTE` sin fallar. Skuld, Brokkr y Heimdall tratan un check fallido como bloqueo. (3) Las tareas que solo una persona puede hacer en la app llevan `(manual)` en `tasks.md`: tras Brokkr, Bifröst te las presenta y espera a que estén hechas o dispensadas, y Heimdall da CRITICAL ante cualquier casilla abierta. Cambia el comportamiento: una casilla abierta ya no es un aviso que Hela pregunta, es un CRITICAL de Heimdall.
+
 ## Pruebas
 
 ```bash
@@ -441,7 +445,7 @@ tsc -p .
 
 `claude plugin test .` ejecuta `hooks/var.test.tsx` (reloj y `model.complete` simulados, sin llamadas reales). `tsc -p .` comprueba los tipos del módulo con los tipos que el motor deja en `.claude-plugin/types/` al cargar el mod (ignorados por git).
 
-`protocol_test.sh` prueba `scripts/protocol.ts` (IDs y `check` sobre `tasks.md`) sobre `tests/fixtures/protocol/`, un `openspec/` de juguete por caso, sin red ni modelo. Necesita `bun`.
+`protocol_test.sh` prueba `scripts/protocol.ts` (IDs y `check` sobre `tasks.md` y sobre los MODIFIED) sobre `tests/fixtures/protocol/`, un `openspec/` de juguete por caso, sin red ni modelo. Necesita `bun`.
 
 `install_test.sh` ejecuta el instalador con `HOME` temporal y `claude`, `uv`, `pipx`, `graphify`, `git` y `go` falsos, con un `PATH` sin los reales; no toca tu instalación.
 

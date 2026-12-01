@@ -26,6 +26,8 @@ out_has()  { grep -qF -- "$1" "$OUT" || fail "la salida no contiene: $1 ($(tr '\
 out_lacks(){ ! grep -qF -- "$1" "$OUT" || fail "la salida contiene: $1"; }
 # copia de trabajo del fixture `check`
 fresh()    { rm -rf "$WORK/r"; mkdir -p "$WORK/r"; cp -r "$FIX/check/openspec" "$WORK/r/openspec"; CH="$WORK/r/openspec/changes/add-x"; }
+# copia de trabajo del fixture `check-modified`
+fresh_m()  { rm -rf "$WORK/m"; mkdir -p "$WORK/m"; cp -r "$FIX/check-modified/openspec" "$WORK/m/openspec"; CM="$WORK/m/openspec/changes/add-x"; }
 
 case_() { CURRENT="$1"; ERRORS=(); }
 end_case() {
@@ -101,6 +103,33 @@ end_case
 case_ "REQ-003 check: marcar una casilla no cambia el resultado"
 fresh; sed -i 's/^- \[ \] 1.1 T-1/- [x] 1.1 T-1/' "$CH/tasks.md"
 run "$WORK/r" check add-x; rc_is 0
+end_case
+
+# ---------------------------------------------------------------- REQ-004: MODIFIED que el archivo rechazaría
+
+case_ "REQ-004 check: MODIFIED íntegro sin fallos"
+fresh_m; run "$WORK/m" check add-x; rc_is 0; out_has 'sin fallos'; out_lacks 'FALLO'
+end_case
+
+case_ "REQ-004 check: MODIFIED que no está en la spec principal"
+fresh_m; sed -i 's|REQ-001 Uno|REQ-007 Siete|; ' "$CM/specs/foo/spec.md"; sed -i 's|foo/REQ-001|foo/REQ-007|' "$CM/tasks.md"
+run "$WORK/m" check add-x; rc_fails; out_has 'FALLO MODIFIED foo: "REQ-007 Siete" no está en openspec/specs/foo/spec.md'
+end_case
+
+case_ "REQ-004 check: MODIFIED que omite escenarios los nombra"
+fresh_m; sed -i '/#### Scenario: otro caso/,$d' "$CM/specs/foo/spec.md"
+run "$WORK/m" check add-x; rc_fails; out_has 'FALLO MODIFIED foo/REQ-001 omite escenarios: "otro caso"'; out_lacks '"caso",'
+end_case
+
+case_ "REQ-004 check: MODIFIED de un requisito que llega con otro change, con Orden de archivo, es PENDIENTE y sale con 0"
+fresh_m; sed -i 's|REQ-001 Uno|REQ-009 Nueve|' "$CM/specs/foo/spec.md"; sed -i 's|foo/REQ-001|foo/REQ-009|' "$CM/tasks.md"
+echo 'Orden de archivo: add-y antes que este change.' >> "$CM/proposal.md"
+run "$WORK/m" check add-x; rc_is 0; out_has 'PENDIENTE foo/REQ-009 espera a que se archive add-y'; out_lacks 'FALLO'
+end_case
+
+case_ "REQ-004 check: el mismo MODIFIED sin Orden de archivo declarado es fallo"
+fresh_m; sed -i 's|REQ-001 Uno|REQ-009 Nueve|' "$CM/specs/foo/spec.md"; sed -i 's|foo/REQ-001|foo/REQ-009|' "$CM/tasks.md"
+run "$WORK/m" check add-x; rc_fails; out_has 'FALLO MODIFIED foo: "REQ-009 Nueve" no está en'; out_lacks 'PENDIENTE'
 end_case
 
 echo

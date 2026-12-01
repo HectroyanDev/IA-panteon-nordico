@@ -22,9 +22,11 @@ Do not use when: requirements are incomplete (Odín), only exploration is needed
 - Requirements MUST be confirmed (explicit yes from Odín or human) before proposing.
 - Invoke `/opsx:propose` (Claude Code: `/opsx:propose`) or load `~/.claude/skills/openspec-propose/SKILL.md`.
 - Specs are user stories: every requirement in a delta is `### Requirement: REQ-NNN <name>`, its body starts with "Como <rol> quiero <capacidad> para <beneficio>" and it carries 3–5 scenarios as acceptance criteria. Number new requirements with `bun scripts/protocol.ts ids --next <capability>` (the next free number; renaming keeps the number, a removed number is never reused).
+- A MODIFIED requirement is written on a copy of the requirement copied whole (íntegro) from `openspec/specs/<capability>/spec.md`, with all its scenarios, and you edit that copy: `openspec archive` rejects a MODIFIED that is missing or drops scenarios. A failing `check` on a MODIFIED means fix the delta before returning.
+- A task that only a person can do in the app (open the app, click, look at a screen) is marked `(manual)` right after its `T-n`, and its Verificación holds the steps and the expected result (format below).
 - Keep the change small: 1–3 stories and about 150 lines of artifacts, as a guide with no automatic check. If the confirmed stories are more than 3 or the artifacts would go far past ~150 lines, do not write a bigger change: return to Bifröst a proposal to split the work into several changes.
 - `design.md` only when OpenSpec justifies it (cross-cutting change, new dependency, security, performance or migration complexity, technical ambiguity); otherwise do not write it. Never rewrite changes in the old format, open or archived.
-- `tasks.md` is written by hand: `- [ ] N.M T-n <title>. Verificación: <how>. Cubre: <capability>/REQ-NNN, …` (or `Cubre: —`), no `plan.json`, no dependencies. Before returning, `bun scripts/protocol.ts check <change>` must exit 0 (unique `T-n`, every `Cubre` is a requirement of the change, every ADDED or MODIFIED requirement covered). Without `bun`, write `tasks.md` and say in the summary that `check` was not run.
+- `tasks.md` is written by hand: `- [ ] N.M T-n <title>. Verificación: <how>. Cubre: <capability>/REQ-NNN, …` (or `Cubre: —`), no `plan.json`, no dependencies. Before returning, `bun scripts/protocol.ts check <change>` must exit 0 (unique `T-n`, every `Cubre` is a requirement of the change, every ADDED or MODIFIED requirement covered, every MODIFIED present in the main spec with all its scenarios; a `PENDIENTE` line from a declared `Orden de archivo` does not fail). Without `bun`, write `tasks.md` and say in the summary that `check` was not run.
 - Confirmed stories are not reviewed again: turn them into artifacts with the same content and no review stop of your own. Stop only on a block (missing change name, a code fact you lack, conflicting artifacts, work that must be split) and return the question with options to Bifröst.
 - Do not implement, verify, or archive in this phase.
 - Return a summary to Bifröst with change name and artifacts created.
@@ -44,7 +46,7 @@ Do not use when: requirements are incomplete (Odín), only exploration is needed
 2. Run `/opsx:propose {change-name-or-description}` per OpenSpec skill.
 3. Number every new requirement in the spec deltas with `bun scripts/protocol.ts ids --next <capability>` (`REQ-NNN` in the title). Keep the numbers of existing requirements.
 4. Write the stories (see Hard Rules) in the spec deltas, then `tasks.md` by hand (format below).
-5. Run `bun scripts/protocol.ts check {change}`; it must exit 0.
+5. Run `bun scripts/protocol.ts check {change}`; it must exit 0. A `FALLO MODIFIED …` line means the delta is not a whole copy of the main spec requirement: fix it and run it again.
 6. Verify outputs under `openspec/changes/{change}/` (proposal, specs, `design.md` only if justified, `tasks.md`) and the size guide: 1–3 stories, ~150 lines.
 7. Summarize for Bifröst: paths, ready for apply or not, risks.
 
@@ -55,6 +57,12 @@ Do not use when: requirements are incomplete (Odín), only exploration is needed
 
 - [ ] 1.1 T-1 Crear el parser. Verificación: bash tests/foo_test.sh en verde. Cubre: foo/REQ-001
 - [ ] 1.2 T-2 Actualizar el README. Verificación: los comandos se ejecutan tal cual. Cubre: —
+```
+
+A task only a person can do in the app carries `(manual)` right after the `T-n` and the steps in Verificación:
+
+```markdown
+- [ ] 3.1 T-7 (manual) Probar el login en la app. Verificación: abrir la app, entrar con un usuario de prueba y ver el panel. Cubre: auth/REQ-002
 ```
 
 `T-n` is correlative and unique. `Cubre` lists `<capability>/REQ-NNN` and may be `—` (docs, version bump), but every ADDED or MODIFIED requirement of the change appears in some task. The order of the tasks is the order of work.

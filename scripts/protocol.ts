@@ -2,16 +2,18 @@
 // Contratos de traspaso del panteón (change add-bifrost-protocol, D2).
 //
 //   bun scripts/protocol.ts ids [--next <capability>] comprueba los IDs REQ-NNN, o da el siguiente libre
-//   bun scripts/protocol.ts check <change>            comprueba los T-n y los requisitos que cubre tasks.md
+//   bun scripts/protocol.ts check <change>            comprueba los T-n, los requisitos que cubre tasks.md y los MODIFIED (existen en la spec y traen todos sus escenarios)
 //
 // Opción común: `--root <dir>` (carpeta que contiene `openspec/`; por defecto, el directorio actual).
 // Sale con 0 si todo está bien, 1 si hay fallos y 2 si el uso es incorrecto.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { changeRequirements, formatReqId, maxReqNumber, parseDelta, parseSpecTitles, parseTasks, splitReqTitle } from '../hooks/var/plan'
+import { changeRequirements, formatReqId, maxReqNumber, parseDelta, parseScenarios, parseSpecTitles, parseTasks, splitReqTitle } from '../hooks/var/plan'
 import type { ChangeReq, Delta } from '../hooks/var/plan'
 
 type Deltas = Record<string, Delta>
+/** Escenarios del bloque MODIFIED de cada capability (clave: título). */
+type ModifiedScenarios = Record<string, Record<string, string[]>>
 
 function fail(code: number, message: string): never {
   process.stderr.write(message.endsWith('\n') ? message : message + '\n')
@@ -42,6 +44,8 @@ type Repo = {
   root: string
   /** `openspec/specs/<capability>/spec.md`: títulos en orden. */
   specs: Record<string, string[]>
+  /** `openspec/specs/<capability>/spec.md`: escenarios de cada requisito (clave: título). */
+  specScenarios: Record<string, Record<string, string[]>>
   /** Deltas de los changes abiertos. */
   open: Record<string, Deltas>
   /** Deltas de los changes archivados. */
@@ -60,9 +64,12 @@ function readDeltas(changeDir: string): Deltas {
 function loadRepo(root: string): Repo {
   const base = join(root, 'openspec')
   const specs: Repo['specs'] = {}
+  const specScenarios: Repo['specScenarios'] = {}
   for (const cap of dirs(join(base, 'specs'))) {
     const text = readText(join(base, 'specs', cap, 'spec.md'))
-    if (text !== null) specs[cap] = parseSpecTitles(text)
+    if (text === null) continue
+    specs[cap] = parseSpecTitles(text)
+    specScenarios[cap] = parseScenarios(text)
   }
   const open: Repo['open'] = {}
   const archived: Repo['archived'] = {}
@@ -71,7 +78,7 @@ function loadRepo(root: string): Repo {
     open[name] = readDeltas(join(base, 'changes', name))
   }
   for (const name of dirs(join(base, 'changes', 'archive'))) archived[name] = readDeltas(join(base, 'changes', 'archive', name))
-  return { root, specs, open, archived }
+  return { root, specs, specScenarios, open, archived }
 }
 
 /** Títulos de cada capability tras aplicar los RENAMED de los changes abiertos. */
@@ -167,13 +174,75 @@ function requirementsOf(repo: Repo, change: string): { reqs: ChangeReq[]; unreso
 
 // ---------------------------------------------------------------- check
 
-function check(repo: Repo, change: string): string[] {
+/** Changes que `proposal.md`, `design.md` o `decisions.md` declaran con `Orden de archivo: X antes que este change`. */
+function declaredOrder(dir: string): Set<string> {
+  const out = new Set<string>()
+  for (const f of ['proposal.md', 'design.md', 'decisions.md']) {
+    const text = readText(join(dir, f))
+    if (text === null) continue
+    for (const m of text.matchAll(/Orden de archivo:\s*`?([A-Za-z0-9._-]+)`?\s+antes que este change/g)) if (m[1] !== undefined) out.add(m[1])
+  }
+  return out
+}
+
+/** Qué change abierto (distinto de `change`) añade el título a la capability: ADDED o RENAMED TO. */
+function addedBy(repo: Repo, change: string, cap: string, title: string): string | null {
+  for (const [name, deltas] of Object.entries(repo.open)) {
+    if (name === change) continue
+    const d = deltas[cap]
+    if (d && (d.added.includes(title) || d.renamed.some(r => r.to === title))) return name
+  }
+  return null
+}
+
+/**
+ * Lo que `openspec archive` rechazaría de los MODIFIED (design D1): un título que no está en la spec principal o un bloque al que le faltan escenarios de la spec principal.
+ * Si el requisito llega con un change que este change declara como previo en el archivo, es `pending`, no fallo.
+ */
+function checkModified(repo: Repo, change: string, dir: string): { errors: string[]; pending: string[] } {
+  const errors: string[] = []
+  const pending: string[] = []
+  const modified: ModifiedScenarios = {}
+  for (const cap of dirs(join(dir, 'specs'))) {
+    const t = readText(join(dir, 'specs', cap, 'spec.md'))
+    if (t === null) continue
+    modified[cap] = parseScenarios(t, 'MODIFIED')
+  }
+  const order = declaredOrder(dir)
+  for (const [cap, blocks] of Object.entries(modified)) {
+    const own = repo.open[change]?.[cap]
+    for (const [title, got] of Object.entries(blocks)) {
+      // el propio change puede renombrar y modificar a la vez: el archivo lo aplica antes
+      const renamedHere = own?.renamed.find(r => r.to === title)
+      const lookup = renamedHere ? renamedHere.from : title
+      if (!(repo.specs[cap] ?? []).includes(lookup)) {
+        const by = addedBy(repo, change, cap, title)
+        const { id } = splitReqTitle(title)
+        const ref = `${cap}/${id ?? title}`
+        if (by !== null && order.has(by)) pending.push(`PENDIENTE ${ref} espera a que se archive ${by}`)
+        else errors.push(`MODIFIED ${cap}: "${title}" no está en openspec/specs/${cap}/spec.md`)
+        continue
+      }
+      const want = repo.specScenarios[cap]?.[lookup] ?? []
+      const missing = want.filter(s => !got.includes(s))
+      if (missing.length > 0) {
+        const { id } = splitReqTitle(title)
+        errors.push(`MODIFIED ${cap}/${id ?? title} omite escenarios: ${missing.map(s => `"${s}"`).join(', ')}`)
+      }
+    }
+  }
+  return { errors, pending }
+}
+
+function check(repo: Repo, change: string): { errors: string[]; pending: string[] } {
   const dir = changeDir(repo, change)
   const errors: string[] = []
+  const mod = checkModified(repo, change, dir)
+  errors.push(...mod.errors)
   const { reqs, unresolved } = requirementsOf(repo, change)
   for (const u of unresolved) errors.push(`requisito sin ID resoluble: ${u}`)
   const text = readText(join(dir, 'tasks.md'))
-  if (text === null) return [...errors, 'tasks.md no existe']
+  if (text === null) return { errors: [...errors, 'tasks.md no existe'], pending: mod.pending }
   const tasks = parseTasks(text)
   if (tasks.length === 0) errors.push('tasks.md no tiene ninguna tarea con T-n')
   const seen = new Set<string>()
@@ -190,7 +259,7 @@ function check(repo: Repo, change: string): string[] {
     }
   }
   for (const q of reqs) if (q.required && !covered.has(q.ref)) errors.push(`requisito sin tarea: ${q.ref} ${q.name}`)
-  return errors
+  return { errors, pending: mod.pending }
 }
 
 // ---------------------------------------------------------------- main
@@ -223,10 +292,11 @@ function main(argv: string[]): void {
     }
     case 'check': {
       if (!change) fail(2, usage)
-      const errors = check(repo, change)
+      const { errors, pending } = check(repo, change)
       for (const e of errors) console.log(`FALLO ${e}`)
+      for (const p of pending) console.log(p)
       if (errors.length > 0) process.exit(1)
-      console.log(`check ${change}: sin fallos`)
+      console.log(`check ${change}: sin fallos${pending.length > 0 ? ` (${pending.length} pendiente(s) de orden de archivo)` : ''}`)
       break
     }
     default:
