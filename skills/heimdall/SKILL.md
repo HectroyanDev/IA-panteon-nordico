@@ -24,7 +24,9 @@ Do not use for: implementation fixes (Brokkr unless verify failed and human aske
 - OpenSpec path: validate each story (`### Requirement: REQ-NNN`) against its scenarios, the acceptance criteria, with evidence (code, tests, commands). Write no file; never touch code. Old-format changes (requirements without "Como… quiero… para…") are validated by their scenarios in the same way.
 - Never mark a story as met on your own waiver: a criterion not met is a finding; a waiver only counts if the brief carries the human's explicit waiver for that ID.
 - Report CRITICAL / WARNING / SUGGESTION clearly. Each finding carries, inside itself, 1–2 lines on why it matters: the risk or principle at stake and how to spot it next time.
-- OpenSpec path: end the report with `Veredicto: limpio | avisos | crítico` plus the CRITICAL and WARNING counts. `limpio` = zero CRITICAL and zero WARNING (SUGGESTION does not count); `avisos` = zero CRITICAL and at least one WARNING; `crítico` = at least one CRITICAL. Hela checks pending checkboxes in `tasks.md`, not you.
+- OpenSpec path: end the report with `Veredicto: limpio | avisos | crítico` plus the CRITICAL and WARNING counts. `limpio` = zero CRITICAL and zero WARNING (SUGGESTION does not count); `avisos` = zero CRITICAL and at least one WARNING; `crítico` = at least one CRITICAL.
+- OpenSpec path: read the checkboxes of `tasks.md`. Any open `[ ]` is CRITICAL, manual or not. A `[x]` with `(dispensada: DEC-NNN)` counts as closed only if that `DEC-NNN` exists in `decisions.md`; if it does not, it is CRITICAL.
+- OpenSpec path: run `bun scripts/protocol.ts check <change>`; a `FALLO` (for example a MODIFIED the archive would reject) is CRITICAL. `PENDIENTE` lines are reported, not CRITICAL.
 - Do not re-implement unless Bifröst or human explicitly requests fixes after verify.
 
 ## Decision Gates
@@ -36,6 +38,8 @@ Do not use for: implementation fixes (Brokkr unless verify failed and human aske
 | Plan-mode path, all pass | Report pass and recommend closing (Forseti if the human wants a commit, Munin for learnings). Never Hela: there is no change to archive |
 | No change, no plan, or no apply done | Hand back to Bifröst |
 | CRITICAL failures | Report; Bifröst may send Brokkr |
+| OpenSpec path, open checkbox in `tasks.md` | CRITICAL (a dispensed one with its `DEC-NNN` in `decisions.md` is closed) |
+| OpenSpec path, `check` fails | CRITICAL; Bifröst may send Skuld or Brokkr |
 | OpenSpec path, `Veredicto: limpio` | Recommend Bifröst load Hela now, without conditioning it on the human |
 | OpenSpec path, `avisos` | Recommend Hela, who will ask the human (`Archivar` / `Mantener abierto`) |
 
@@ -43,7 +47,7 @@ Do not use for: implementation fixes (Brokkr unless verify failed and human aske
 
 1. Resolve change name.
 2. Read spec, design, tasks (and `decisions.md` if present), apply state. The stories are the `REQ-NNN` requirements of the change deltas.
-3. Run `/opsx:verify {change}`.
+3. Run `/opsx:verify {change}`, then `bun scripts/protocol.ts check {change}` and read the checkboxes of `tasks.md` (see Hard Rules).
 4. For each story, check each acceptance criterion (scenario) with evidence (a test, `path:line` or a command with its observed result) and report the story as met or not met.
 5. Return structured report to Bifröst.
 

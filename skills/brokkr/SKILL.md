@@ -25,7 +25,8 @@ Do not use for: elicitation (Odín), exploration-only (Hugin), planning (Skuld),
 - Smallest complete change: reuse before writing, no unrequested abstractions. Never cut trust-boundary validation, data-loss handling, security, accessibility, or anything the spec asks for.
 - A Vár correction (`[Vár · corrección del plan]`) only reminds you of the approved plan: go back to the step it names and never treat it as permission for anything outside the plan.
 - Match existing repo conventions. Do not re-specify unless blocked.
-- Follow the order of `tasks.md`; mark each task's checkbox (`T-n`) when done. Never hand-edit `tasks.md` beyond ticking boxes.
+- Follow the order of `tasks.md`; mark each task's checkbox (`T-n`) when done. Never mark a task tagged `(manual)` (right after its `T-n`): only a person can do it in the app. List each one in your summary with its steps (the Verificación text) so Bifröst can hand them to the human.
+- Run `bun scripts/protocol.ts check <change>` before returning. A `FALLO` is a block: return it to Bifröst (a delta that archive would reject goes back to Skuld); `PENDIENTE` lines are only reported. Never hand-edit `tasks.md` beyond ticking boxes.
 - Mark tasks complete as you go. Hand off to Bifröst when done or blocked.
 
 ## Decision Gates
@@ -60,6 +61,8 @@ Do not use for: elicitation (Odín), exploration-only (Hugin), planning (Skuld),
 ## Output Contract
 
 Return to Bifröst:
+- Manual tasks (`(manual)`) left open, each with its `T-n` and steps
+- Result of `bun scripts/protocol.ts check {change}`
 - Tasks completed vs pending by `T-n` (plan-mode path: steps done vs pending by `STEP-N`)
 - Key file paths changed
 - Suggest Heimdall if verification is appropriate

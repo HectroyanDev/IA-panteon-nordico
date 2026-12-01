@@ -8,7 +8,7 @@ Decidir dónde se ejecuta cada especialista del panteón y con qué modelo, sin 
 ### Requirement: REQ-001 Especialistas en subagente con modelo propio
 Como usuario del panteón quiero que cada especialista en subagente use el modelo y el esfuerzo justos para no pagar tokens que no mejoran el resultado.
 
-Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Brokkr, Heimdall y Bragi SHALL ejecutarse en un subagente con el modelo y el esfuerzo fijados en su skill: Hugin `sonnet`/`medium`, Hugin-graphify `sonnet`/`low`, Munin-mimir `haiku`/`low`, Munin-memory `haiku`/`low`, Skuld `opus`/`medium`, Brokkr `sonnet`/`medium`, Heimdall `opus`/`high` (salvo la escalada de REQ-006), Bragi `sonnet`/`medium`. Su ejecución MUST no cambiar el modelo ni el esfuerzo de la sesión principal. La tabla del panteón de `bifrost/CLAUDE.md`, el `README.md` y esta spec MUST mostrar los mismos valores que el frontmatter de cada `SKILL.md`.
+Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Brokkr, Heimdall y Bragi SHALL ejecutarse en un subagente con el modelo y el esfuerzo del frontmatter de su `SKILL.md`, sin cambiar los de la sesión principal. La tabla del panteón de `bifrost/CLAUDE.md`, el `README.md` y esta spec MUST mostrar esos mismos valores.
 
 #### Scenario: Delegación de Bifröst
 - **WHEN** Bifröst delega una exploración en Hugin en una sesión con otro modelo
@@ -41,7 +41,7 @@ Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Brokkr, Heimdall y Brag
 ### Requirement: REQ-002 Especialistas interactivos en el hilo principal
 Como usuario del panteón quiero que los especialistas que me preguntan corran en el hilo principal con el modelo y el esfuerzo justos para responderles sin pagar más razonamiento del que su trabajo necesita.
 
-Odín, Tyr, Forseti, Hela y Midgard SHALL ejecutarse en el hilo principal con el modelo y el esfuerzo fijados en su skill: Odín `opus`/`medium`, Tyr `opus`/`medium` (salvo la escalada de REQ-006), Forseti `sonnet`/`low`, Hela `sonnet`/`low`, Midgard `sonnet`/`low`, y MUST poder preguntar al humano con `AskUserQuestion`. Su modelo MUST regir desde que se carga la skill hasta el final del turno, y la sesión MUST recuperar su modelo con el siguiente mensaje del humano, sin guardar el cambio en la configuración.
+Odín, Tyr, Forseti, Hela y Midgard SHALL correr en el hilo principal con el modelo y el esfuerzo de su skill y MUST poder usar `AskUserQuestion`. Ese modelo MUST regir hasta el final del turno; el siguiente mensaje del humano vuelve al de la sesión, sin tocar la configuración.
 
 #### Scenario: Odín pregunta
 - **WHEN** Bifröst carga a Odín con requisitos incompletos en una sesión con `sonnet`
@@ -58,6 +58,10 @@ Odín, Tyr, Forseti, Hela y Midgard SHALL ejecutarse en el hilo principal con el
 #### Scenario: Arrastre tras Hela o Forseti
 - **WHEN** Bifröst carga a Hela o a Forseti y sigue trabajando en el mismo turno
 - **THEN** el resto del turno usa `sonnet`, nunca un modelo inferior
+
+#### Scenario: Tyr en el hilo principal
+- **WHEN** Bifröst carga a Tyr para revisar una PR que no toca la lista crítica de REQ-006
+- **THEN** Tyr corre en el hilo principal con `opus` y esfuerzo `medium` y puede preguntar con `AskUserQuestion`
 
 ### Requirement: REQ-003 Preguntas a través de Bifröst
 Un especialista en subagente SHALL no preguntar al humano directamente. Si le falta un dato bloqueante, MUST terminar y devolver a Bifröst las preguntas con opciones concretas; Bifröst MUST hacerlas con `AskUserQuestion` y volver a delegar con las respuestas.

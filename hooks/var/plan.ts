@@ -150,3 +150,34 @@ export function maxReqNumber(titles: string[]): number {
 export function formatReqId(n: number): string {
   return `REQ-${String(n).padStart(3, '0')}`
 }
+
+// ---------------------------------------------------------------- escenarios por requisito
+
+/** Nombres de `#### Scenario:` de cada requisito (clave: título), en orden. Con `section`, solo los de esa sección `## <X> Requirements` (para un delta). */
+export function parseScenarios(text: string, section?: 'ADDED' | 'MODIFIED' | 'REMOVED' | 'RENAMED'): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  let inSection = section === undefined
+  let current: string | null = null
+  for (const line of text.split('\n')) {
+    const s = SECTION.exec(line)
+    if (s) {
+      inSection = section === undefined || s[1] === section
+      current = null
+      continue
+    }
+    if (/^##\s/.test(line)) {
+      inSection = section === undefined
+      current = null
+      continue
+    }
+    const h = REQ_HEADING.exec(line)
+    if (h?.[1] !== undefined) {
+      current = inSection ? h[1] : null
+      if (current !== null) out[current] ??= []
+      continue
+    }
+    const sc = /^####\s+Scenario:\s*(.+?)\s*$/.exec(line)
+    if (sc?.[1] !== undefined && current !== null) out[current]?.push(sc[1])
+  }
+  return out
+}

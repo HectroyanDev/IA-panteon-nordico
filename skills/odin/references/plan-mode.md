@@ -16,7 +16,7 @@ Odín's flow when Bifröst loads you inside Claude Code plan mode (the plan-mode
 
 When the session has no `EnterPlanMode` (so no plan file), plan mode still applies:
 
-- Open every message to the human with the path line Bifröst decided: `Camino: plan mode — <motivo>` (also when you only ask for missing data). The human may not have seen Bifröst's announcement.
+- Open every message to the human with the path line Bifröst decided: `Camino: plan mode — <motivo>`. The separator is the em dash `—`, never a colon or a hyphen; literal example: `Camino: plan mode — es un arreglo sobre código existente` (also when you only ask for missing data). The human may not have seen Bifröst's announcement.
 - Write the plan in the chat with the same template below (Requisitos, Enfoque, Pasos `STEP-N` with their check, Verificación), then STOP. No file is written.
 - Ask what is missing with `AskUserQuestion` if you have it, as plain text if not. Never ask about the path (plan mode vs OpenSpec): it is already decided.
 - The yes is an explicit yes to the plan in the chat: with `AskUserQuestion`, offer `Apruebo el plan` / `Cambiar algo`. "ok", "como veas", "suena bien" or silence do not count.
