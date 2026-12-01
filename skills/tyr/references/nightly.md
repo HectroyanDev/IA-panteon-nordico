@@ -4,13 +4,14 @@ Revisa en lote las PRs que esperan la revisión del humano y deja un informe en 
 
 ## Argumentos
 
-`nightly [--slack <canal>] [--github-owner <org>] [--bitbucket <workspace>] [--max <n>] [--only <archivo>] [--quiet-empty] [--dry-run]`
+`nightly [--slack <canal>] [--github-owner <org>] [--bitbucket <workspace>] [--max <n>] [--only <archivo>] [--origin day|night] [--quiet-empty] [--dry-run]`
 
 - `--slack`: ID del canal donde va el informe. Sin él, no se publica en Slack y el informe se devuelve como salida.
 - `--github-owner`: organización de GitHub donde buscar. Sin ella, se omite GitHub.
 - `--bitbucket`: workspace de Bitbucket. Sin él, se omite Bitbucket.
 - `--max`: máximo de PRs por noche (10 por defecto, `MAX_PER_NIGHT` en `scripts/classify.mjs`).
 - `--only`: archivo JSON con una lista de URLs de PR, o el `gate.json` del filtro previo (`references/gate.md`; se usan sus `changed`). Limita la recogida a esas PRs: en GitHub `scripts/nightly-github.mjs --only` descarta las demás antes de las llamadas por PR, y en Bitbucket solo se piden detalle, diff y comentarios de las de la lista. Una fuente listada en `fullSources` se recoge entera. Un archivo vacío, ilegible o con otro formato es un error claro y no se recoge nada. El resto del flujo no cambia (`classify`, `--max`, ejecución, informe).
+- `--origin`: `night` por defecto. Con `day` la cabecera y el mensaje vacío de Slack dicen `Tyr diurno` en lugar de `Tyr nocturno` (la pasada diurna del gate lo pasa). No cambia nada más.
 - `--quiet-empty`: si `todo` queda vacío, no se publica nada en Slack (solo se guarda `last-run.json`). Es lo que usa la pasada diurna.
 - `--dry-run`: recoge y clasifica igual, ejecuta Tyr con `--dry-run` en cada PR (revisa y calcula el veredicto, pero no publica comentarios, avisos, aprobaciones ni peticiones de cambios en las PRs) y envía el informe a Slack marcado `[dry-run]` (cabecera `*[dry-run] Tyr nocturno · {fecha}*`; lo que cuenta cada hilo es lo que se habría publicado, no lo publicado). Es el modo para probar sin tocar las PRs. En este modo `last-run.json` lleva `"dryRun": true`.
 
@@ -49,7 +50,7 @@ Los backmerges y los syncs se revisan como cualquier otra PR. Las PRs propias de
 3. **Ejecutar.** Una PR cada vez, de forma secuencial, en ese orden. Tras terminar cada una, quédate solo con su bloque `tyr-result` y descarta su diff, comentarios y hallazgos intermedios: no reutilices diffs ni contexto de PRs anteriores (el lote es largo y el contexto se llena). Por cada PR de `todo`: si es `review` o `rereview`, carga `nordic-pantheon:tyr` con la URL y `--auto` (con `--dry-run` en el modo de prueba) (el veredicto se aplica completo: ALTA o MEDIA nuevas o pendientes piden cambios; solo BAJA o nada aprueba; en una PR propia de GitHub queda en `COMMENT`). Si es `too-large`, publica el aviso (paso 2b de la skill; en `--dry-run` no se publica). Recoge el bloque `tyr-result` de cada una. Un error en una PR no detiene el lote: se registra y se sigue. No se edita código, no se mergea, no se cierra ni se declina nada.
 4. **Informar en Slack** (abajo). Con `--quiet-empty` y `todo` vacío, salta este paso. Con la herramienta del conector de Slack: cárgala con `ToolSearch` buscando `slack_send_message` y usa `thread_ts` para el hilo.
 5. **Guardar el estado.** Escribe `last-run.json` en `${XDG_STATE_HOME:-$HOME/.local/state}/nordic-pantheon/tyr-nightly/` con: hora, argumentos (sin secretos), cifras por categoría, `todo` con el `tyr-result` de cada PR, `deferred`, errores y el `ts` del mensaje de Slack (ausente con `--quiet-empty` y `todo` vacío).
-6. **Confirmar en el gate** (solo si se vino de `references/gate.md`): `node scripts/gate.mjs --commit --gate <gate.json> --plan <scratchpad>/plan.json --results <results.json>`; el detalle está en `gate.md`, paso 6.
+6. **Confirmar en el gate** (solo si se vino de `references/gate.md`): sigue el paso 6 de `gate.md`, que es la única fuente de la llamada a `scripts/gate.mjs --commit` (con `--origin` y `--dry-run`), del formato de `results.json` y de qué se marca.
 
 ## Informe de Slack
 
@@ -60,7 +61,7 @@ Un mensaje cabecera y una respuesta en hilo (`thread_ts` = `ts` de la cabecera) 
 **Cabecera:**
 
 ```
-*Tyr nocturno · {AAAA-MM-DD}*   (en `--dry-run`: `*[dry-run] Tyr nocturno · {AAAA-MM-DD}*`)
+*Tyr nocturno · {AAAA-MM-DD}*   (con `--origin day`: `Tyr diurno`; en `--dry-run`: `*[dry-run] Tyr nocturno · {AAAA-MM-DD}*`)
 Revisadas: {n} ({r} revisiones, {rr} re-revisiones) · Avisos de tamaño: {t} · Aplazadas: {d} · Saltadas: {s}
 {Si hay avisos de tamaño:} Demasiado largas (aviso publicado): <url|repo#n> ({líneas} líneas), …
 {Si hay aplazadas:} Aplazadas a la próxima noche (máximo {max}): <url|repo#n>, …
@@ -86,7 +87,7 @@ Señalado: 🔴 {a} · 🟡 {m} · 🔵 {b}{; en re-revisión: ✅ {f} resueltos
 
 - Cada hallazgo, nuevo o pendiente, va en su línea con gravedad, archivo:línea y título (los pendientes con "(pendiente)"). Sin hallazgos: `Sin hallazgos.`
 - La cabecera y las respuestas cuentan lo que ocurrió según los ids que devolvió la plataforma; no afirmes una publicación sin ellos.
-- Sin nada que hacer (`todo` vacío): con `--quiet-empty`, nada en Slack; si no, un único mensaje de una línea, `Tyr nocturno · {fecha}: nada que revisar ({s} saltadas).`, para saber que corrió. Si se omitió una fuente o falló, dilo en esa línea.
+- Sin nada que hacer (`todo` vacío): con `--quiet-empty`, nada en Slack; si no, un único mensaje de una línea, `Tyr nocturno · {fecha}: nada que revisar ({s} saltadas).` (`Tyr diurno` con `--origin day`), para saber que corrió. Si se omitió una fuente o falló, dilo en esa línea.
 - Sin `--slack`: devuelve el mismo informe como salida, sin publicar.
 - Mismo tono y reglas anti-tropos que el resto de Tyr (`../_shared/communication.md`).
 

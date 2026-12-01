@@ -124,7 +124,7 @@ test("applyCommit: marca saltadas y todo sin error; no marca aplazadas ni con er
     skipped: [{ url: ghUrl(4), headSha: sha("d") }, { url: bbUrl(5), headSha: sha("e") }],
   };
   const gate = gateOf({ present: [1, 2, 3, 4].map(ghUrl).concat(bbUrl(5)), meta: { [bbUrl(5)]: { updatedOn: "T5" } } });
-  const out = applyCommit({ seen: seenOf({}), gate, plan, results: [{ url: ghUrl(2), error: "falló" }], now: NOW });
+  const out = applyCommit({ seen: seenOf({}), gate, plan, results: [{ url: ghUrl(1), published: ["c1"] }, { url: ghUrl(2), error: "falló" }], now: NOW });
   assert.deepEqual(Object.keys(out.seen.prs).sort(), [ghUrl(1), ghUrl(4), bbUrl(5)].sort());
   assert.equal(out.seen.prs[bbUrl(5)].updatedOn, "T5");
   assert.equal(out.seen.prs[ghUrl(1)].seenAt, NOW.toISOString());
@@ -135,6 +135,78 @@ test("applyCommit: una PR con error que ya estaba vista conserva su SHA antiguo 
   const plan = { todo: [{ url: ghUrl(1), headSha: sha("b") }], deferred: [], skipped: [] };
   const out = applyCommit({ seen: seenOf({ [ghUrl(1)]: { headSha: sha("a") } }), gate: gateOf({ present: [ghUrl(1)] }), plan, results: [{ url: ghUrl(1), ok: false }], now: NOW });
   assert.equal(out.seen.prs[ghUrl(1)].headSha, sha("a"));
+});
+
+test("applyCommit: un borrador visto no oculta la PR cuando pasa a lista con el mismo head", () => {
+  const U = ghUrl(1);
+  const g1 = evaluate({ seen: seenOf({}), github: { ok: false, error: "gh caído" } });
+  const plan = { todo: [], deferred: [], skipped: [{ url: U, headSha: sha("a"), category: "skip-draft", draft: true }, { url: ghUrl(2), headSha: sha("b"), draft: true }] };
+  const seen = applyCommit({ seen: seenOf({}), gate: g1, plan, results: [], now: NOW }).seen;
+  assert.deepEqual(seen.prs, {});
+  const g2 = evaluate({ seen, github: ghOk([gE(1, "a")]) });
+  assert.deepEqual([g2.work, g2.changed], [true, [U]]);
+});
+
+test("applyCommit: otras categorías dependientes solo del head sí se marcan; la entrada previa de un borrador no se toca", () => {
+  const plan = { todo: [], deferred: [], skipped: [
+    { url: ghUrl(1), headSha: sha("a"), category: "skip-ignored-only" },
+    { url: ghUrl(2), headSha: sha("b"), category: "skip-reviewed" },
+    { url: ghUrl(3), headSha: sha("c"), category: "skip-draft", draft: true },
+  ] };
+  const prev = { headSha: sha("c"), seenAt: "antes" };
+  const out = applyCommit({ seen: seenOf({ [ghUrl(3)]: prev }), gate: gateOf({ present: [1, 2, 3].map(ghUrl) }), plan, results: [], now: NOW });
+  assert.deepEqual(out.marked.sort(), [ghUrl(1), ghUrl(2)]);
+  assert.deepEqual(out.seen.prs[ghUrl(3)], prev);
+});
+
+test("applyCommit: todo solo se marca con entrada explícita, sin error y con publicación confirmada", () => {
+  const todo = [1, 2, 3, 4, 5].map((n) => ({ url: ghUrl(n), headSha: sha("a") }));
+  const plan = { todo, deferred: [], skipped: [] };
+  const gate = gateOf({ present: todo.map((c) => c.url) });
+  const results = [
+    { url: ghUrl(2), error: "falló" },
+    { url: ghUrl(3), published: ["c1"] },
+    { url: ghUrl(4), tooLargeNotified: true },
+    { url: ghUrl(5) },
+  ];
+  const out = applyCommit({ seen: seenOf({}), gate, plan, results, now: NOW });
+  assert.deepEqual(out.marked.sort(), [ghUrl(3), ghUrl(4)]);
+  assert.deepEqual(out.kept.sort(), [ghUrl(1), ghUrl(2), ghUrl(5)]);
+  const none = applyCommit({ seen: seenOf({}), gate, plan, results: [], now: NOW });
+  assert.deepEqual(none.marked, []);
+});
+
+test("applyCommit: errors no vacío con published no marca; errors vacío con published sí", () => {
+  const todo = [1, 2, 3].map((n) => ({ url: ghUrl(n), headSha: sha("a") }));
+  const plan = { todo, deferred: [], skipped: [] };
+  const gate = gateOf({ present: todo.map((c) => c.url) });
+  const results = [
+    { url: ghUrl(1), published: ["c1"], errors: ["fallo parcial"] },
+    { url: ghUrl(2), published: ["c2"], errors: [] },
+    { url: ghUrl(3), published: ["c3"], error: "texto" },
+  ];
+  const out = applyCommit({ seen: seenOf({}), gate, plan, results, now: NOW });
+  assert.deepEqual(out.marked, [ghUrl(2)]);
+  assert.deepEqual(out.kept.sort(), [ghUrl(1), ghUrl(3)]);
+});
+
+test("applyCommit: en dry-run no se marca ninguna PR de todo", () => {
+  const plan = { todo: [{ url: ghUrl(1), headSha: sha("a") }], deferred: [], skipped: [{ url: ghUrl(2), headSha: sha("b"), category: "skip-reviewed" }] };
+  const out = applyCommit({ seen: seenOf({}), gate: gateOf({ present: [ghUrl(1), ghUrl(2)] }), plan, results: [{ url: ghUrl(1), published: ["c1"] }], now: NOW, dryRun: true });
+  assert.deepEqual(out.marked, [ghUrl(2)]);
+  assert.deepEqual(out.kept, [ghUrl(1)]);
+});
+
+test("runGate: con needHead pendiente y sin trabajo el log dice needHead, no empty", () => {
+  const d = tmpdir();
+  const statePath = path.join(d, "state", "seen.json");
+  writeSeen(statePath, seenOf({ [bbUrl(1)]: { headSha: sha("e"), updatedOn: "T0" } }));
+  const bb = path.join(d, "bb.json");
+  fs.writeFileSync(bb, JSON.stringify([{ url: bbUrl(1), updatedOn: "T1", draft: false }]));
+  const g = runGate({ bbFile: bb, statePath, origin: "day", now: NOW });
+  assert.deepEqual([g.work, g.needHead], [false, [bbUrl(1)]]);
+  const log = fs.readFileSync(path.join(d, "state", "gate-log.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(log[0].result, "needHead");
 });
 
 test("prune: borra las que ya no aparecen, salvo las de una fuente que falló o no se consultó", () => {
@@ -157,7 +229,8 @@ test("runGate + runCommit: dos pasadas, work=true y luego work=false; seen.json 
   assert.equal(g1.work, true);
   assert.equal(g1.changed.length, 3);
   const plan = { todo: g1.changed.map((url) => ({ url, headSha: g1.meta[url].headSha })), deferred: [], skipped: [] };
-  runCommit({ gate: g1, plan, results: [], statePath, origin: "day", now: NOW });
+  const results = plan.todo.map((c) => ({ url: c.url, published: ["id"] }));
+  runCommit({ gate: g1, plan, results, statePath, origin: "day", now: NOW });
   const g2 = runGate({ owner: "Casfid", bbFile: bb, statePath, outPath, origin: "day", now: NOW, run, runGit: git });
   assert.deepEqual([g2.work, g2.changed], [false, []]);
   assert.equal((fs.statSync(statePath).mode & 0o777).toString(8), "600");
