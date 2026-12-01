@@ -3,7 +3,7 @@
 // La caché `seen.json` solo evita trabajo: la fuente de verdad sigue siendo la firma de Tyr en la plataforma (classify.mjs).
 // Uso:
 //   node gate.mjs [--github-owner <org>] [--bb <bb-list.json>] [--state <seen.json>] [--out <gate.json>] [--origin day|night] [--final]
-//   node gate.mjs --commit --gate <gate.json> --plan <plan.json> [--results <results.json>] [--state <seen.json>] [--origin day|night]
+//   node gate.mjs --commit --gate <gate.json> --plan <plan.json> [--results <results.json>] [--state <seen.json>] [--origin day|night] [--dry-run]
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -166,12 +166,32 @@ const applyRefresh = (seen, refresh = {}) => {
 };
 
 /**
- * Marca como vistas las PRs procesadas: las saltadas por `classify` y las de `todo` sin error.
- * Las aplazadas y las que fallaron quedan sin marcar. `results`: [{ url, error?, ok? }]. Pura.
+ * Regla general: solo se marca vista una PR cuyo resultado dependa únicamente del head.
+ * - `skip-draft` y cualquier borrador NO se marcan: pasar de borrador a lista no cambia el head, así que
+ *   una entrada con ese head ocultaría la PR hasta el siguiente push. Tampoco se toca una entrada previa
+ *   si la PR pasa a borrador: esa entrada ya decía "revisada en este head", sigue siendo cierta al volver a la lista.
+ * - `skip-reviewed` (Tyr ya revisó ese head, o revisión manual: classify la salta sea cual sea el head), `skip-ignored-only`
+ *   (líneas revisables = 0 en ese head) y `skip-too-large-notified` dependen solo del head: se marcan.
+ * - `todo` solo se marca con una entrada explícita en `results` con éxito confirmado: sin `error`, sin `errors` no vacío ni `ok: false` y, salvo en
+ *   `dryRun`, con `published` no vacío (ids que devolvió la plataforma; el aviso too-large también) o `tooLargeNotified: true`.
+ *   Ausencia de entrada = no se marca. En `dryRun` no se marca ninguna de `todo`: no se publicó nada y no hay nada que dar por visto.
+ * Las aplazadas y las no confirmadas quedan sin marcar. `results`: [{ url, error?, errors?, ok?, published?, tooLargeNotified? }]. Pura.
  */
-export function applyCommit({ seen, gate, plan, results = [], now = new Date() }) {
-  const failed = new Set(results.filter((r) => r?.url && (r.ok === false || r.error)).map((r) => r.url));
-  const processed = [...(plan.skipped ?? []), ...(plan.todo ?? []).filter((c) => !failed.has(c.url))];
+export function applyCommit({ seen, gate, plan, results = [], now = new Date(), dryRun = false }) {
+  const byUrl = new Map();
+  for (const r of results) if (r?.url) byUrl.set(r.url, r);
+  const hasPublished = (r) => (Array.isArray(r.published) ? r.published.length > 0 : typeof r.published === "string" && r.published !== "") || r.tooLargeNotified === true;
+  // Fallo: `error` (texto) o `errors` (lista de `tyr-result`; no vacía = fallo, aunque `published` traiga ids) o `ok: false`.
+  const hasError = (r) => !!r.error || r.ok === false || (Array.isArray(r.errors) ? r.errors.length > 0 : !!r.errors);
+  const confirmed = (c) => {
+    if (dryRun) return false;
+    const r = byUrl.get(c.url);
+    return !!r && !hasError(r) && hasPublished(r);
+  };
+  const failed = (plan.todo ?? []).filter((c) => { const r = byUrl.get(c.url); return r && hasError(r); }).map((c) => c.url);
+  const skippedOk = (plan.skipped ?? []).filter((c) => c.category !== "skip-draft" && c.draft !== true);
+  const todoOk = (plan.todo ?? []).filter((c) => c.draft !== true && confirmed(c));
+  const processed = [...skippedOk, ...todoOk];
   let next = applyRefresh(seen, gate.refresh);
   const prs = { ...next.prs };
   const marked = [];
@@ -187,7 +207,8 @@ export function applyCommit({ seen, gate, plan, results = [], now = new Date() }
   }
   next = { ...next, version: SEEN_VERSION, prs };
   const { seen: pruned, pruned: removed } = prune(next, gate);
-  const kept = [...(plan.deferred ?? []).map((c) => c.url), ...failed];
+  const todoUnconfirmed = (plan.todo ?? []).filter((c) => !marked.includes(c.url)).map((c) => c.url);
+  const kept = [...new Set([...(plan.deferred ?? []).map((c) => c.url), ...failed, ...todoUnconfirmed])];
   return { seen: pruned, marked, kept, pruned: removed };
 }
 
@@ -214,22 +235,22 @@ export function runGate({ owner, bbFile, statePath, outPath, origin = "manual", 
   appendLog(logPath ?? path.join(path.dirname(statePath), "gate-log.jsonl"), {
     ts: gate.ts, origin, phase: "gate", final, work: gate.work,
     present: gate.present.length, changed: gate.changed.length, needHead: gate.needHead.length,
-    failedSources: gate.failedSources, urls: gate.changed, result: gate.work ? "work" : "empty",
+    failedSources: gate.failedSources, urls: gate.changed, result: gate.work ? "work" : gate.needHead.length ? "needHead" : "empty",
   });
   return gate;
 }
 
-export function runCommit({ gate, plan, results, statePath, origin = "manual", now = new Date(), logPath }) {
-  const out = applyCommit({ seen: readSeen(statePath), gate, plan, results, now });
+export function runCommit({ gate, plan, results, statePath, origin = "manual", now = new Date(), logPath, dryRun = false }) {
+  const out = applyCommit({ seen: readSeen(statePath), gate, plan, results, now, dryRun });
   writeSeen(statePath, out.seen);
   appendLog(logPath ?? path.join(path.dirname(statePath), "gate-log.jsonl"), {
-    ts: now.toISOString(), origin, phase: "commit",
+    ts: now.toISOString(), origin, phase: "commit", dryRun,
     marked: out.marked.length, kept: out.kept.length, pruned: out.pruned.length, result: "committed",
   });
   return out;
 }
 
-const BOOL = new Set(["commit", "final"]);
+const BOOL = new Set(["commit", "final", "dry-run"]);
 function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i++) {
@@ -252,7 +273,7 @@ function main(argv) {
     const gate = JSON.parse(fs.readFileSync(args.gate, "utf8"));
     const plan = JSON.parse(fs.readFileSync(args.plan, "utf8"));
     const results = args.results ? JSON.parse(fs.readFileSync(args.results, "utf8")) : [];
-    const out = runCommit({ gate, plan, results: Array.isArray(results) ? results : results.results ?? [], statePath, origin });
+    const out = runCommit({ gate, plan, results: Array.isArray(results) ? results : results.results ?? [], statePath, origin, dryRun: args["dry-run"] === true });
     process.stdout.write(`${JSON.stringify({ marked: out.marked.length, kept: out.kept.length, pruned: out.pruned.length, state: statePath })}\n`);
     return;
   }
