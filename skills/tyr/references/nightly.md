@@ -4,12 +4,14 @@ Revisa en lote las PRs que esperan la revisión del humano y deja un informe en 
 
 ## Argumentos
 
-`nightly [--slack <canal>] [--github-owner <org>] [--bitbucket <workspace>] [--max <n>] [--dry-run]`
+`nightly [--slack <canal>] [--github-owner <org>] [--bitbucket <workspace>] [--max <n>] [--only <archivo>] [--quiet-empty] [--dry-run]`
 
 - `--slack`: ID del canal donde va el informe. Sin él, no se publica en Slack y el informe se devuelve como salida.
 - `--github-owner`: organización de GitHub donde buscar. Sin ella, se omite GitHub.
 - `--bitbucket`: workspace de Bitbucket. Sin él, se omite Bitbucket.
 - `--max`: máximo de PRs por noche (10 por defecto, `MAX_PER_NIGHT` en `scripts/classify.mjs`).
+- `--only`: archivo JSON con una lista de URLs de PR, o el `gate.json` del filtro previo (`references/gate.md`; se usan sus `changed`). Limita la recogida a esas PRs: en GitHub `scripts/nightly-github.mjs --only` descarta las demás antes de las llamadas por PR, y en Bitbucket solo se piden detalle, diff y comentarios de las de la lista. Una fuente listada en `fullSources` se recoge entera. Un archivo vacío, ilegible o con otro formato es un error claro y no se recoge nada. El resto del flujo no cambia (`classify`, `--max`, ejecución, informe).
+- `--quiet-empty`: si `todo` queda vacío, no se publica nada en Slack (solo se guarda `last-run.json`). Es lo que usa la pasada diurna.
 - `--dry-run`: recoge y clasifica igual, ejecuta Tyr con `--dry-run` en cada PR (revisa y calcula el veredicto, pero no publica comentarios, avisos, aprobaciones ni peticiones de cambios en las PRs) y envía el informe a Slack marcado `[dry-run]` (cabecera `*[dry-run] Tyr nocturno · {fecha}*`; lo que cuenta cada hilo es lo que se habría publicado, no lo publicado). Es el modo para probar sin tocar las PRs. En este modo `last-run.json` lleva `"dryRun": true`.
 
 Ningún dato del sitio (canal, org, workspace) vive en la skill: llegan por argumento.
@@ -37,16 +39,17 @@ Los backmerges y los syncs se revisan como cualquier otra PR. Las PRs propias de
 ## Flujo
 
 1. **Recoger candidatas.**
-   - GitHub: `node scripts/nightly-github.mjs --owner <org> --out <scratchpad>/gh.json` (solo lectura con `gh`: `search prs` con `--review-requested=@me` y con `--reviewed-by=@me`, `pr view` y `api` GET). La segunda búsqueda existe porque la petición de revisión desaparece al revisar y, sin ella, no se podrían re-revisar las PRs con commits nuevos.
-   - Bitbucket: tú, solo con lecturas. `discover`/`executeRead` con `listMyBitbucketReviewRequests` (`workspaceId`, `state: OPEN`, `draft`, `pagelen: 50`; incluye PRs ya aprobadas, que el clasificador filtra), y por cada PR `getBitbucketRepoPullRequest` (draft, head SHA, autor, rama, `created_on`), `getBitbucketRepoPullRequestDiff` (líneas cambiadas: suma de `+` y `-` por archivo, sin los ignorados, ver `isIgnoredPath` en `scripts/classify.mjs`) y `listBitbucketRepoPullRequestComments` (`pagelen: 100`, itera `page`). De los comentarios sale (solo con firmas del usuario actual, ver arriba): `lastTyrSha` (SHA corto del resumen `Revisión de Tyr · {sha}` más reciente con la firma; el clasificador lo compara por prefijo con el head), `tooLargeNotified` (título `## ⚖️ Tyr · PR demasiado larga` con la firma) y `reviewedManually`, con esta regla explícita:
+   - GitHub: `node scripts/nightly-github.mjs --owner <org> --out <scratchpad>/gh.json` (con `--only <archivo>` si se pasó; solo lectura con `gh`: `search prs` con `--review-requested=@me` y con `--reviewed-by=@me`, `pr view` y `api` GET). La segunda búsqueda existe porque la petición de revisión desaparece al revisar y, sin ella, no se podrían re-revisar las PRs con commits nuevos.
+   - Bitbucket: tú, solo con lecturas. Con `--only`, parte de la lista que ya tienes de `gate.md` (o vuelve a pedirla) y quédate solo con las PRs de `changed`, salvo que `fullSources` incluya `bitbucket`; no pidas nada de las demás. `discover`/`executeRead` con `listMyBitbucketReviewRequests` (`workspaceId`, `state: OPEN`, `draft`, `pagelen: 50`; incluye PRs ya aprobadas, que el clasificador filtra), y por cada PR `getBitbucketRepoPullRequest` (draft, head SHA, autor, rama, `created_on`), `getBitbucketRepoPullRequestDiff` (líneas cambiadas: suma de `+` y `-` por archivo, sin los ignorados, ver `isIgnoredPath` en `scripts/classify.mjs`) y `listBitbucketRepoPullRequestComments` (`pagelen: 100`, itera `page`). De los comentarios sale (solo con firmas del usuario actual, ver arriba): `lastTyrSha` (SHA corto del resumen `Revisión de Tyr · {sha}` más reciente con la firma; el clasificador lo compara por prefijo con el head), `tooLargeNotified` (título `## ⚖️ Tyr · PR demasiado larga` con la firma) y `reviewedManually`, con esta regla explícita:
      - Si existe algún resumen firmado por Tyr del usuario actual, sus aprobaciones o peticiones de cambios cuentan como de Tyr (en Bitbucket la aprobación no lleva cuerpo, así que no puede llevar firma): `reviewedManually` es `false`.
      - Solo es `true` si el usuario actual tiene una aprobación, una petición de cambios o comentarios suyos y NO existe ningún resumen firmado de Tyr suyo.
      - Es la misma idea que en GitHub, donde la review de Tyr lleva la firma en su cuerpo y por eso una aprobación suya firmada no es manual y una sin firma sí. Escribe el mismo formato que GitHub en `<scratchpad>/bb.json`: `{ "source": "bitbucket", "ok": true, "prs": [{ url, platform: "bitbucket", repo, number, author, title, branch, draft, changedLines, headSha, lastTyrSha, reviewedManually, tooLargeNotified, createdAt }] }`.
    - Si una fuente falla, registra el error, sigue con la otra y avísalo en el informe.
 2. **Clasificar.** `node scripts/classify.mjs --in <gh.json> --in <bb.json> --out <scratchpad>/plan.json --max <n>`. Devuelve `todo` (de la más antigua a la más nueva, hasta el máximo), `deferred` (el resto, para la noche siguiente) y `skipped`.
 3. **Ejecutar.** Una PR cada vez, de forma secuencial, en ese orden. Tras terminar cada una, quédate solo con su bloque `tyr-result` y descarta su diff, comentarios y hallazgos intermedios: no reutilices diffs ni contexto de PRs anteriores (el lote es largo y el contexto se llena). Por cada PR de `todo`: si es `review` o `rereview`, carga `nordic-pantheon:tyr` con la URL y `--auto` (con `--dry-run` en el modo de prueba) (el veredicto se aplica completo: ALTA o MEDIA nuevas o pendientes piden cambios; solo BAJA o nada aprueba; en una PR propia de GitHub queda en `COMMENT`). Si es `too-large`, publica el aviso (paso 2b de la skill; en `--dry-run` no se publica). Recoge el bloque `tyr-result` de cada una. Un error en una PR no detiene el lote: se registra y se sigue. No se edita código, no se mergea, no se cierra ni se declina nada.
-4. **Informar en Slack** (abajo). Con la herramienta del conector de Slack: cárgala con `ToolSearch` buscando `slack_send_message` y usa `thread_ts` para el hilo.
-5. **Guardar el estado.** Escribe `last-run.json` en `${XDG_STATE_HOME:-$HOME/.local/state}/nordic-pantheon/tyr-nightly/` con: hora, argumentos (sin secretos), cifras por categoría, `todo` con el `tyr-result` de cada PR, `deferred`, errores y el `ts` del mensaje de Slack.
+4. **Informar en Slack** (abajo). Con `--quiet-empty` y `todo` vacío, salta este paso. Con la herramienta del conector de Slack: cárgala con `ToolSearch` buscando `slack_send_message` y usa `thread_ts` para el hilo.
+5. **Guardar el estado.** Escribe `last-run.json` en `${XDG_STATE_HOME:-$HOME/.local/state}/nordic-pantheon/tyr-nightly/` con: hora, argumentos (sin secretos), cifras por categoría, `todo` con el `tyr-result` de cada PR, `deferred`, errores y el `ts` del mensaje de Slack (ausente con `--quiet-empty` y `todo` vacío).
+6. **Confirmar en el gate** (solo si se vino de `references/gate.md`): `node scripts/gate.mjs --commit --gate <gate.json> --plan <scratchpad>/plan.json --results <results.json>`; el detalle está en `gate.md`, paso 6.
 
 ## Informe de Slack
 
@@ -83,7 +86,7 @@ Señalado: 🔴 {a} · 🟡 {m} · 🔵 {b}{; en re-revisión: ✅ {f} resueltos
 
 - Cada hallazgo, nuevo o pendiente, va en su línea con gravedad, archivo:línea y título (los pendientes con "(pendiente)"). Sin hallazgos: `Sin hallazgos.`
 - La cabecera y las respuestas cuentan lo que ocurrió según los ids que devolvió la plataforma; no afirmes una publicación sin ellos.
-- Sin nada que hacer (`todo` vacío): un único mensaje de una línea, `Tyr nocturno · {fecha}: nada que revisar ({s} saltadas).`, para saber que corrió. Si se omitió una fuente o falló, dilo en esa línea.
+- Sin nada que hacer (`todo` vacío): con `--quiet-empty`, nada en Slack; si no, un único mensaje de una línea, `Tyr nocturno · {fecha}: nada que revisar ({s} saltadas).`, para saber que corrió. Si se omitió una fuente o falló, dilo en esa línea.
 - Sin `--slack`: devuelve el mismo informe como salida, sin publicar.
 - Mismo tono y reglas anti-tropos que el resto de Tyr (`../_shared/communication.md`).
 
@@ -91,4 +94,5 @@ Señalado: 🔴 {a} · 🟡 {m} · 🔵 {b}{; en re-revisión: ✅ {f} resueltos
 
 - Solo corre con la app abierta: si a la hora programada estaba cerrada, la tarea corre al abrirla.
 - Si la ejecución programada no tiene permiso para `gh api` de escritura o para `executeWrite` sin pedir aprobación, no los esquives con otra vía: anota el bloqueo en el informe y en `last-run.json` y sigue con lo demás.
+- Con `--only`, la clasificación sigue siendo la de siempre y la firma de Tyr en la plataforma sigue mandando: el gate solo decide qué PRs se recogen.
 - Una segunda ejecución inmediata no repite revisiones: las PRs ya revisadas en su head actual salen `skip-reviewed`.

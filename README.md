@@ -27,7 +27,7 @@ Instala en modo `link`, con Munin sobre Mimisbrunnr y Bifröst como orquestador 
 | Bragi | Documentar | `nordic-pantheon:bragi` | Subagente, `sonnet`, `medium` |
 | Forseti | Commits, ramas, PRs | `nordic-pantheon:forseti` | Hilo principal, `sonnet`, `low` |
 | Hela | Cerrar un change completado | `nordic-pantheon:hela` | Hilo principal, `sonnet`, `low` |
-| Tyr | Revisar PRs de GitHub y Bitbucket con comentarios inline; `--auto` publica sin vista previa y `nightly` revisa en lote las PRs pendientes con informe a Slack | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `medium` (lentes `medium`; `high` en PRs críticas) |
+| Tyr | Revisar PRs de GitHub y Bitbucket con comentarios inline; `--auto` publica sin vista previa y `nightly` revisa en lote las PRs pendientes con informe a Slack (con filtro previo `gate.mjs` y `--only`/`--quiet-empty`) | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `medium` (lentes `medium`; `high` en PRs críticas) |
 | Midgard | Escena: tus tickets de Jira en curso y sus PRs, en un artifact privado siempre en la misma URL | `nordic-pantheon:midgard` | Hilo principal, `sonnet`, `low`; refresco por tarea programada local |
 
 Bifröst delega la exploración en `hugin` o `hugin-graphify` según `HUGIN_BACKEND` (ver "Cambiar el backend de Hugin").
@@ -430,6 +430,10 @@ Plan mode sin `EnterPlanMode`: Bifröst anuncia plan mode y sigue sin reabrir la
 
 Tres fricciones del flujo OpenSpec. (1) Los casos `bifrost-plan-mode-*` comprueban `Camino: plan mode — <motivo>` con un `regex`; el grader `llm` solo juzga si se pregunta el camino u ofrece OpenSpec, y todo grader `llm` pide una frase de motivo. (2) Skuld copia íntegro de `openspec/specs/` el requisito que modifica y `bun scripts/protocol.ts check <change>` falla si un MODIFIED no existe en la spec principal o omite escenarios (los nombra); si el requisito llega con un change declarado con `Orden de archivo: X antes que este change`, lo marca `PENDIENTE` sin fallar. Skuld, Brokkr y Heimdall tratan un check fallido como bloqueo. (3) Las tareas que solo una persona puede hacer en la app llevan `(manual)` en `tasks.md`: tras Brokkr, Bifröst te las presenta y espera a que estén hechas o dispensadas, y Heimdall da CRITICAL ante cualquier casilla abierta. Cambia el comportamiento: una casilla abierta ya no es un aviso que Hela pregunta, es un CRITICAL de Heimdall.
 
+## Cambios en 1.12.0
+
+Tyr gana un filtro previo (gate) y una pasada diurna. `skills/tyr/scripts/gate.mjs` decide con pocas llamadas ligeras (dos búsquedas y un `gh pr view` por PR en GitHub; la lista de peticiones de Bitbucket y, solo si `updatedOn` cambió, el head de esa PR; nunca diffs ni comentarios) si alguna PR es nueva o tiene un head distinto, y lo apunta en `gate.json` y en `gate-log.jsonl`. Su caché `seen.json` (0600, escritura atómica, en `${XDG_STATE_HOME:-~/.local/state}/nordic-pantheon/tyr-nightly/`) solo evita trabajo: la firma de Tyr en la plataforma sigue mandando (`classify.mjs`), y si una fuente falla pasa entera a `nightly`. `nightly` acepta `--only <archivo>` (limita la recogida a una lista de PRs o a los `changed` de `gate.json`) y `--quiet-empty` (sin mensaje de Slack si no hay nada que revisar). El procedimiento está en `skills/tyr/references/gate.md`: las tareas programadas lo leen antes de cargar Tyr, así la pasada vacía no sube a Opus. Las dos tareas programadas (`nordic-pantheon-tyr-daytime`, `0 9,11,13,15,17 * * 1-5`, máximo 3 PRs, sin Slack si no hay nada; y `nordic-pantheon-tyr-nightly`, máximo 10, con su línea de Slack) corren con `claude-sonnet-5-5`. No cambia cómo revisa Tyr. Sin cambios incompatibles.
+
 ## Pruebas
 
 ```bash
@@ -450,5 +454,7 @@ tsc -p .
 `install_test.sh` ejecuta el instalador con `HOME` temporal y `claude`, `uv`, `pipx`, `graphify`, `git` y `go` falsos, con un `PATH` sin los reales; no toca tu instalación.
 
 `node --test tests/midgard/*.test.mjs` prueba las escenas (librería compartida, reglas, construcción de la página y recogida de GitHub con un `gh` falso en `tests/fixtures/midgard-gh-bin/`) sin red. Node 22 no recorre directorios: usa el patrón de archivos y no `tests/midgard/`.
+
+`node --test tests/tyr/*.test.mjs` prueba la clasificación de `nightly`, la recogida de GitHub (incluido `--only`) y el gate (`gate.mjs`: caché, `needHead`, `--commit`, poda, fallo abierto, permisos 0600) con un `gh` falso, sin red.
 
 `evals_test.sh` ejecuta `tests/evals.sh` con un `claude` falso (`tests/fixtures/evals-bin/claude`): comprueba flags, `--no-publish`, `--scaffold`, el tope de 2 USD y los códigos de salida sin llamadas reales ni coste.

@@ -2,3 +2,4 @@ evals/results/
 .claude-plugin/types/
 https:/
 *.bak-*
+graphify-out/
