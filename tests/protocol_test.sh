@@ -132,6 +132,25 @@ fresh_m; sed -i 's|REQ-001 Uno|REQ-009 Nueve|' "$CM/specs/foo/spec.md"; sed -i '
 run "$WORK/m" check add-x; rc_fails; out_has 'FALLO MODIFIED foo: "REQ-009 Nueve" no está en'; out_lacks 'PENDIENTE'
 end_case
 
+case_ "REQ-004 check: Orden de archivo con un change que no está ni abierto ni archivado en el root es PENDIENTE y sale con 0"
+fresh_m; sed -i 's|REQ-001 Uno|REQ-009 Nueve|' "$CM/specs/foo/spec.md"; sed -i 's|foo/REQ-001|foo/REQ-009|' "$CM/tasks.md"
+echo 'Orden de archivo: add-lejos antes que este change.' >> "$CM/proposal.md"
+run "$WORK/m" check add-x; rc_is 0; out_has 'PENDIENTE foo/REQ-009 espera a que add-lejos llegue a este checkout'; out_lacks 'FALLO'
+end_case
+
+case_ "REQ-004 check: con la dependencia ya archivada, el requisito que falta vuelve a ser FALLO"
+fresh_m; sed -i 's|REQ-001 Uno|REQ-009 Nueve|' "$CM/specs/foo/spec.md"; sed -i 's|foo/REQ-001|foo/REQ-009|' "$CM/tasks.md"
+echo 'Orden de archivo: add-lejos antes que este change.' >> "$CM/proposal.md"
+mkdir -p "$WORK/m/openspec/changes/archive/2026-01-01-add-lejos"
+run "$WORK/m" check add-x; rc_fails; out_has 'FALLO MODIFIED foo: "REQ-009 Nueve" no está en'; out_lacks 'PENDIENTE'
+end_case
+
+case_ "REQ-003 check: una tarea dispensada que cubre un requisito válido no da fallo (D6)"
+fresh; sed -i 's/^\(- \[ \] 1.1 T-1 .*Cubre: .*\)$/\1 (dispensada: DEC-001)/' "$CH/tasks.md"
+grep -q '(dispensada: DEC-001)' "$CH/tasks.md" || fail "la fixture no lleva el sufijo de dispensa"
+run "$WORK/r" check add-x; rc_is 0; out_lacks 'FALLO'; out_lacks 'DEC-001'
+end_case
+
 echo
 echo "protocol: $PASS ok, $FAIL con fallos"
 [ "$FAIL" -eq 0 ]

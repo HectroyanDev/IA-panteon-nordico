@@ -113,6 +113,31 @@ export function changeCandidates(args: unknown): string[] {
   return out
 }
 
+/**
+ * Rutas absolutas `<dir>/openspec/changes/<n>` de los argumentos (worktrees fuera del cwd): nombre -> `<dir>/openspec/changes/<n>`.
+ * La ruta puede llevar espacios: empieza en la última `/` de su línea precedida de inicio de línea, espacio, comilla, acento grave, `(` o `[`.
+ */
+export function changeDirs(args: unknown): Map<string, string> {
+  const text = typeof args === 'string' ? args : ''
+  const out = new Map<string, string>()
+  const re = /\/openspec\/changes\/([a-z0-9][a-z0-9-]*)/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text)) !== null) {
+    const name = m[1]
+    if (!name || name === 'archive' || out.has(name)) continue
+    const seg = text.slice(text.lastIndexOf('\n', m.index - 1) + 1, m.index)
+    let start = -1
+    for (let i = seg.length - 1; i >= 0; i--) {
+      if (seg[i] === '/' && (i === 0 || /[\s'"`(\[]/.test(seg[i - 1] ?? '')) && !/\s/.test(seg[i + 1] ?? ' ')) {
+        start = i
+        break
+      }
+    }
+    if (start >= 0) out.set(name, `${seg.slice(start)}/openspec/changes/${name}`)
+  }
+  return out
+}
+
 /** Cambios activos de `openspec list --json`: los que no están completos. */
 export function activeChanges(stdout: string): string[] {
   try {

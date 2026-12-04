@@ -26,6 +26,7 @@ Do not use for: implementation fixes (Brokkr unless verify failed and human aske
 - Report CRITICAL / WARNING / SUGGESTION clearly. Each finding carries, inside itself, 1–2 lines on why it matters: the risk or principle at stake and how to spot it next time.
 - OpenSpec path: end the report with `Veredicto: limpio | avisos | crítico` plus the CRITICAL and WARNING counts. `limpio` = zero CRITICAL and zero WARNING (SUGGESTION does not count); `avisos` = zero CRITICAL and at least one WARNING; `crítico` = at least one CRITICAL.
 - OpenSpec path: read the checkboxes of `tasks.md`. Any open `[ ]` is CRITICAL, manual or not. A `[x]` with `(dispensada: DEC-NNN)` counts as closed only if that `DEC-NNN` exists in `decisions.md`; if it does not, it is CRITICAL.
+- Epic story: work with the absolute worktree path of the brief and run `bun scripts/protocol.ts check <change> --root <worktree>`. If the story depends on another one (`Orden de archivo` in its `proposal.md`), validate it only after it has caught up with the archived dependency (`git rebase` done by Bifröst/Forseti); before that, hand back to Bifröst.
 - OpenSpec path: run `bun scripts/protocol.ts check <change>`; a `FALLO` (for example a MODIFIED the archive would reject) is CRITICAL. `PENDIENTE` lines are reported, not CRITICAL.
 - Do not re-implement unless Bifröst or human explicitly requests fixes after verify.
 

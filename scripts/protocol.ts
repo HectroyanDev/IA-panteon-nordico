@@ -185,6 +185,11 @@ function declaredOrder(dir: string): Set<string> {
   return out
 }
 
+/** Un change archivado vive en `changes/archive/<AAAA-MM-DD>-<nombre>`. */
+function isArchived(repo: Repo, name: string): boolean {
+  return Object.keys(repo.archived).some(a => a === name || a.replace(/^\d{4}-\d{2}-\d{2}-/, '') === name)
+}
+
 /** Qué change abierto (distinto de `change`) añade el título a la capability: ADDED o RENAMED TO. */
 function addedBy(repo: Repo, change: string, cap: string, title: string): string | null {
   for (const [name, deltas] of Object.entries(repo.open)) {
@@ -198,6 +203,7 @@ function addedBy(repo: Repo, change: string, cap: string, title: string): string
 /**
  * Lo que `openspec archive` rechazaría de los MODIFIED (design D1): un título que no está en la spec principal o un bloque al que le faltan escenarios de la spec principal.
  * Si el requisito llega con un change que este change declara como previo en el archivo, es `pending`, no fallo.
+ * También lo es si el change declarado no está ni abierto ni archivado en este `--root` (la dependencia vive en otro worktree); una vez archivado, un requisito que falte es fallo.
  */
 function checkModified(repo: Repo, change: string, dir: string): { errors: string[]; pending: string[] } {
   const errors: string[] = []
@@ -219,7 +225,9 @@ function checkModified(repo: Repo, change: string, dir: string): { errors: strin
         const by = addedBy(repo, change, cap, title)
         const { id } = splitReqTitle(title)
         const ref = `${cap}/${id ?? title}`
+        const absent = [...order].find(n => !(n in repo.open) && !isArchived(repo, n))
         if (by !== null && order.has(by)) pending.push(`PENDIENTE ${ref} espera a que se archive ${by}`)
+        else if (absent !== undefined) pending.push(`PENDIENTE ${ref} espera a que ${absent} llegue a este checkout (no está abierto ni archivado en ${repo.root})`)
         else errors.push(`MODIFIED ${cap}: "${title}" no está en openspec/specs/${cap}/spec.md`)
         continue
       }

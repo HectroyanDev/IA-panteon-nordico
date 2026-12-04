@@ -6,10 +6,10 @@ import {
   PANE_ID,
   VAR_REPORT_TOOL,
   VAR_STATUS_TOOL,
-  closeWatch,
   ensureSetup,
   handleToolCall,
   onApplyStarted,
+  onEndSkill,
   onSessionEnd,
   openPanel,
   readJudgeUsage,
@@ -44,7 +44,7 @@ export const register: Register = on => {
 
   // Respaldo: `/opsx:apply` y `/opsx:verify` escritos por el humano pasan por skill.prompt.
   on('skill.prompt', async ($, e, next) => {
-    if (isEndSkill(e.skill)) await closeWatch($, `Empezó la validación (${e.skill})`)
+    if (isEndSkill(e.skill)) await onEndSkill($, e.skill, e.text)
     else if (isStartSkill(e.skill)) await onApplyStarted($, e.text, true)
     return next(e)
   })

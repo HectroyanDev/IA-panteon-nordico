@@ -201,6 +201,88 @@ test('OpenSpec: Brokkr con el change en los argumentos activa tasks.md con su co
   expect(w.opened).toContain('var')
 })
 
+test('OpenSpec: la ruta de un worktree fuera del cwd activa ese tasks.md', async ($, on) => {
+  const wt = '/wt/repo-ep-a/openspec/changes/ep-a'
+  const w = await world($, on, { files: { [`${wt}/tasks.md`]: '- [ ] 1.1 T-1 uno\n', [`${wt}/proposal.md`]: 'propuesta' } })
+  await $.tool.call({ tool: 'Skill', skill: 'nordic-pantheon:brokkr', args: `Implementa ${wt}` })
+  const s = await watch($)
+  expect(s.source).toBe('openspec')
+  expect(s.path).toBe(`${wt}/tasks.md`)
+  expect(s.changeName).toBe('ep-a')
+  expect(s.contextPaths).toContain(`${wt}/proposal.md`)
+  expect(w.opened).toContain('var')
+})
+
+test('OpenSpec: una ruta de worktree inexistente no activa la vigilancia', async ($, on) => {
+  await world($, on)
+  await $.tool.call({ tool: 'Skill', skill: 'nordic-pantheon:brokkr', args: 'Implementa /wt/nada/openspec/changes/ep-b' })
+  const s = await watch($)
+  expect(s.status).toBe('ambiguo')
+  expect(s.path).toBeNull()
+})
+
+test('OpenSpec: un worktree con espacios en la ruta activa ese tasks.md', async ($, on) => {
+  const wt = '/home/h/proyectos personales/repo-ep-a/openspec/changes/ep-a'
+  await world($, on, { files: { [`${wt}/tasks.md`]: '- [ ] 1.1 T-1 uno\n' } })
+  await $.tool.call({ tool: 'Skill', skill: 'nordic-pantheon:brokkr', args: `Trabaja en el worktree / de la historia: ${wt}` })
+  const s = await watch($)
+  expect(s.source).toBe('openspec')
+  expect(s.path).toBe(`${wt}/tasks.md`)
+  expect(s.changeName).toBe('ep-a')
+})
+
+test('Vár: /opsx:apply desde un subagente no activa la vigilancia', async ($, on) => {
+  await world($, on)
+  await $.tool.call({ tool: 'Skill', skill: 'opsx:apply', args: 'openspec/changes/add-foo', agentId: 'agent-b1' })
+  expect((await watch($)).status).not.toBe('activo')
+})
+
+test('Vár: Brokkr desde el hilo principal sigue activando', async ($, on) => {
+  await world($, on)
+  await $.tool.call({ tool: 'Skill', skill: 'nordic-pantheon:brokkr', args: 'openspec/changes/add-foo' })
+  expect((await watch($)).status).toBe('activo')
+})
+
+test('Vár: /opsx:verify de otro change nombrado no cierra; sin change o del vigilado, cierra', async ($, on) => {
+  await world($, on, { files: { '/work/openspec/changes/otra-historia/tasks.md': '- [ ] 1.1 T-1 uno\n' } })
+  await $.tool.call({ tool: 'Skill', skill: 'nordic-pantheon:brokkr', args: 'openspec/changes/add-foo' })
+  await $.tool.call({ tool: 'Skill', skill: 'opsx:verify', args: 'openspec/changes/otra-historia' })
+  expect((await watch($)).status).toBe('activo')
+  await $.tool.call({ tool: 'Skill', skill: 'opsx:verify', args: 'openspec/changes/add-foo' })
+  expect((await watch($)).status).toBe('cerrado')
+})
+
+test('Vár: /opsx:verify del vigilado con texto kebab-case que no es un change cierra', async ($, on) => {
+  await world($, on)
+  await $.tool.call({ tool: 'Skill', skill: 'nordic-pantheon:brokkr', args: 'openspec/changes/add-foo' })
+  await $.tool.call({ tool: 'Skill', skill: 'opsx:verify', args: 'Valida sin re-implementar' })
+  expect((await watch($)).status).toBe('cerrado')
+})
+
+test('Vár: /opsx:verify de otro change existente por ruta de worktree no cierra; del vigilado por su ruta, cierra', async ($, on) => {
+  const other = '/home/h/proyectos personales/repo-ep-b/openspec/changes/ep-b'
+  await world($, on, { files: { [`${other}/tasks.md`]: '- [ ] 1.1 T-1 uno\n' } })
+  await $.tool.call({ tool: 'Skill', skill: 'nordic-pantheon:brokkr', args: 'openspec/changes/add-foo' })
+  await $.tool.call({ tool: 'Skill', skill: 'opsx:verify', args: `Valida ${other} sin re-implementar` })
+  expect((await watch($)).status).toBe('activo')
+  await $.tool.call({ tool: 'Skill', skill: 'opsx:verify', args: 'Valida /work/openspec/changes/add-foo sin re-implementar' })
+  expect((await watch($)).status).toBe('cerrado')
+})
+
+test('Vár: /opsx:verify de otro change existente en el cwd no cierra', async ($, on) => {
+  await world($, on, { files: { '/work/openspec/changes/otra-historia/tasks.md': '- [ ] 1.1 T-1 uno\n' } })
+  await $.tool.call({ tool: 'Skill', skill: 'nordic-pantheon:brokkr', args: 'openspec/changes/add-foo' })
+  await $.tool.call({ tool: 'Skill', skill: 'opsx:verify', args: 'Valida otra-historia sin re-implementar' })
+  expect((await watch($)).status).toBe('activo')
+})
+
+test('Vár: /opsx:verify sin change nombrado cierra', async ($, on) => {
+  await world($, on)
+  await $.tool.call({ tool: 'Skill', skill: 'nordic-pantheon:brokkr', args: 'openspec/changes/add-foo' })
+  await $.tool.call({ tool: 'Skill', skill: 'opsx:verify' })
+  expect((await watch($)).status).toBe('cerrado')
+})
+
 test('OpenSpec: sin nombre y un único change activo, ese', async ($, on) => {
   await world($, on, { openspecList: '{"changes":[{"name":"add-foo","status":"in-progress"}]}' })
   await $.tool.call({ tool: 'Skill', skill: 'opsx:apply' })
@@ -870,6 +952,32 @@ test('con un panel no colocado se usa $.ui.status', async ($, on) => {
 
 import { parseVerdicts } from './var/pure'
 import { changeRequirements, describeTasks, parseDelta, parseTasks } from './var/plan'
+import { changeDirs } from './var/pure'
+
+test('plan.ts: el sufijo (dispensada: DEC-NNN) no entra en Cubre', async () => {
+  const tasks = parseTasks(
+    [
+      '- [x] 4.2 T-10 (manual) Probar. Verificación: en la app. Cubre: epic-workflow/REQ-002, epic-workflow/REQ-003 (dispensada: DEC-002)',
+      '- [x] 4.3 T-11 Una sola. Cubre: foo/REQ-001 (dispensada: DEC-010)',
+    ].join('\n'),
+  )
+  expect(tasks[0]?.covers).toEqual(['epic-workflow/REQ-002', 'epic-workflow/REQ-003'])
+  expect(tasks[1]?.covers).toEqual(['foo/REQ-001'])
+})
+
+test('changeDirs: una ruta con espacios, precedida de texto con otra /, sale completa', async () => {
+  const dir = '/home/h/proyectos personales/repo-ep-a/openspec/changes/ep-a'
+  expect(changeDirs(`Implementa y/o corrige / luego ${dir} ya`).get('ep-a')).toBe(dir)
+  expect(changeDirs(`Ruta: "${dir}"`).get('ep-a')).toBe(dir)
+  expect(changeDirs(dir).get('ep-a')).toBe(dir)
+  expect(changeDirs('openspec/changes/ep-a').size).toBe(0)
+})
+
+test('changeDirs: un paréntesis o corchete antes de la / inicial no entra en la ruta', async () => {
+  const dir = '/home/h/proyectos personales/repo/openspec/changes/ep-a'
+  expect(changeDirs(`(${dir})`).get('ep-a')).toBe(dir)
+  expect(changeDirs(`[x](${dir})`).get('ep-a')).toBe(dir)
+})
 
 test('plan.ts: las tareas se leen de tasks.md con casilla, título y Cubre', async () => {
   const tasks = parseTasks(
