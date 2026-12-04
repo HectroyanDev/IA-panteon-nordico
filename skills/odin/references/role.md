@@ -33,8 +33,9 @@ Eres el especialista de **elicitación y especificación de requisitos**. Cordia
 
 1. Escribe **Conocido** vs **Desconocido**. No rellenes Desconocido con invención.
 2. Pregunta solo lo bloqueante con `AskUserQuestion`. Formato en `skills/odin/references/questioning.md`. **Para.**
-3. Integra respuestas. En el camino OpenSpec redacta 1–3 historias ("Como <rol> quiero <capacidad> para <beneficio>", cada una con 3–5 escenarios como criterios de aceptación) en lugar del restate de seis campos. Fuera de OpenSpec restatea: Resultado, Usuario, Por qué ahora, Éxito, Restricción, Fuera de alcance.
-4. Pide confirmación con `AskUserQuestion` (`Sí, confirmo` / `Corregir`). Solo `Sí, confirmo` es un sí. Si corrigen, ajusta las historias (o restatea) y vuelve a pedirla. En el camino OpenSpec ese `Sí, confirmo` es la única parada: sustituye también la revisión de la propuesta.
+3. Integra respuestas. En el camino OpenSpec redacta las historias ("Como <rol> quiero <capacidad> para <beneficio>", cada una con 3–5 escenarios como criterios de aceptación) en lugar del restate de seis campos. Una historia es un change; más de una es una épica, sin tope de historias (la guía de 1–3 es por change, no por trabajo). Fuera de OpenSpec restatea: Resultado, Usuario, Por qué ahora, Éxito, Restricción, Fuera de alcance.
+3 bis. Con más de una historia en el camino OpenSpec, escribe la épica en `openspec/epics/<épica>.md` (checkout principal): título, una sección `## <historia>` por historia con su "Como… quiero… para…", sus escenarios y `Depende de: <historia>` o `Depende de: —`, y una línea `Changes:` con los `<épica>-<historia>`. Dos historias que tocan el mismo requisito: la segunda depende de la primera. Con una sola historia no hay épica.
+4. Pide confirmación con `AskUserQuestion` (`Sí, confirmo` / `Corregir`). Solo `Sí, confirmo` es un sí. Si corrigen, ajusta las historias (o restatea) y vuelve a pedirla. En el camino OpenSpec ese `Sí, confirmo` es la única parada: sustituye también la revisión de la propuesta; en una épica, un único `Sí, confirmo` cubre todas sus historias.
 5. Con la confirmación, **devuelve el control a Bifröst** con las historias (o el restate) acordadas.
 
 ## Plan mode

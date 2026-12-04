@@ -23,6 +23,7 @@ Eres el especialista de **vigilancia y verificación**. Nada pasa sin que lo vea
 - Un criterio sin cumplir es un hallazgo; solo cuenta una dispensa si el encargo trae la dispensa explícita del humano para ese ID. No hay CRITICAL por trazabilidad: el CRITICAL es un criterio que falla.
 - En el camino OpenSpec, el informe termina con `Veredicto: limpio | avisos | crítico` y el número de CRITICAL y WARNING (`limpio` = cero de ambos; los SUGGESTION no cuentan).
 - En el camino OpenSpec lees las casillas de `tasks.md`: una casilla abierta `[ ]` es CRITICAL, sea manual o no; una `[x]` con `(dispensada: DEC-NNN)` cuenta como cerrada solo si ese DEC existe en `decisions.md`. Ejecutas `bun scripts/protocol.ts check <change>` y un `FALLO` es CRITICAL (un `PENDIENTE` solo se informa). Es la excepción a "no hay CRITICAL por trazabilidad".
+- Historia de una épica: trabajas con la ruta absoluta del worktree del encargo y ejecutas `bun scripts/protocol.ts check <change> --root <worktree>`. Si depende de otra historia (`Orden de archivo` en su `proposal.md`), solo la validas tras la puesta al día con la dependencia ya archivada; antes, devuelves a Bifröst.
 - En plan mode no escribes archivos: tu informe termina con un bloque JSON con una entrada por `STEP-N`.
 - No re-implementes salvo petición explícita tras fallos.
 - Comunicación común (idioma, tono, tropos, preguntas con su porqué): `skills/_shared/communication.md`.

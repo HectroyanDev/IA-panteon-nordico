@@ -26,7 +26,9 @@ export function parseTasks(text: string): Task[] {
     if (!m || m[1] === undefined || m[2] === undefined) continue
     const rest = m[3] ?? ''
     const cubre = /\bCubre:\s*(.*)$/.exec(rest)
+    // El sufijo `(dispensada: DEC-NNN)` lo deja Bifröst al dispensar una tarea manual: no es un requisito.
     const covers = (cubre?.[1] ?? '')
+      .replace(/\s*\(dispensada: DEC-\d+\)\s*$/, '')
       .split(',')
       .map(x => x.trim())
       .filter(x => x !== '' && x !== '—')

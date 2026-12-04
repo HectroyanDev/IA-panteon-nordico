@@ -6,7 +6,7 @@ Fija los contratos de traspaso entre Bifröst y los especialistas: las specs se 
 ## Requirements
 
 ### Requirement: REQ-001 Specs como historias de usuario
-Como humano que aprueba changes quiero que Skuld escriba las specs como historias cortas para revisar y aprobar el trabajo de un vistazo. Skuld MUST escribir cada requisito como una historia con sus criterios de aceptación y mantener cada change pequeño.
+Como humano que aprueba changes quiero que Skuld escriba las specs como historias cortas para revisar y aprobar el trabajo de un vistazo. Skuld MUST escribir cada requisito como una historia con sus criterios de aceptación y mantener cada change pequeño; un trabajo de más de 3 historias MUST ir como épica, con un change por historia.
 
 #### Scenario: Historia con criterios
 - **WHEN** Skuld escribe un requisito en un delta
@@ -17,8 +17,8 @@ Como humano que aprueba changes quiero que Skuld escriba las specs como historia
 - **THEN** el change tiene entre 1 y 3 historias y sus artefactos rondan las 150 líneas, como guía y sin comprobación automática
 
 #### Scenario: Trabajo que no cabe
-- **WHEN** las historias confirmadas son más de 3 o los artefactos irían muy por encima de ~150 líneas
-- **THEN** Skuld devuelve a Bifröst una propuesta para partir el trabajo en varios changes, sin escribir uno solo más grande
+- **WHEN** las historias confirmadas son más de 3, o los artefactos de un solo change irían muy por encima de ~150 líneas
+- **THEN** con más de 3 historias Skuld planifica la épica con un change por historia (`epic-workflow/REQ-001`) sin parar a proponer partirla; si es un solo change el que no cabe, devuelve a Bifröst una propuesta para partirlo, sin escribir uno más grande
 
 #### Scenario: design.md solo si hace falta
 - **WHEN** el change no es transversal, no añade dependencias, no tiene complejidad de seguridad, rendimiento o migración ni ambigüedad técnica
@@ -29,11 +29,11 @@ Como humano que aprueba changes quiero que Skuld escriba las specs como historia
 - **THEN** Skuld no los reescribe
 
 ### Requirement: REQ-002 Una sola confirmación de las historias
-Como humano quiero confirmar una sola vez las historias que redacta Odín para pasar de requisitos a implementación sin paradas repetidas. En el camino OpenSpec, Odín MUST redactar las historias y el `Sí, confirmo` del humano MUST bastar para planificar e implementar.
+Como humano quiero confirmar una sola vez las historias que redacta Odín para pasar de requisitos a implementación sin paradas repetidas. En el camino OpenSpec, Odín MUST redactar las historias y el `Sí, confirmo` del humano MUST bastar para planificar e implementar; en una épica, MUST bastar para todas sus historias.
 
 #### Scenario: Odín redacta historias
 - **WHEN** Odín ha reunido los requisitos de un trabajo que va por OpenSpec
-- **THEN** presenta 1-3 historias con sus criterios en lugar del restate de seis campos y pide `Sí, confirmo` o `Corregir` con `AskUserQuestion`
+- **THEN** presenta las historias con sus criterios en lugar del restate de seis campos y pide `Sí, confirmo` o `Corregir` con `AskUserQuestion`; con una sola es un change, y con más de una las escribe en una épica (`epic-workflow/REQ-001`), sin el tope de 3 de un change
 
 #### Scenario: Corrección
 - **WHEN** el humano responde algo distinto de `Sí, confirmo`
@@ -50,6 +50,10 @@ Como humano quiero confirmar una sola vez las historias que redacta Odín para p
 #### Scenario: Encadenado
 - **WHEN** Skuld devuelve los artefactos sin bloqueo
 - **THEN** Bifröst puede delegar en Brokkr sin pedir otra confirmación
+
+#### Scenario: Épica confirmada
+- **WHEN** el humano da `Sí, confirmo` a una épica
+- **THEN** esa confirmación cubre planificar, implementar y cerrar cada una de sus historias, sin otra parada por historia
 
 ### Requirement: REQ-003 IDs de traspaso sin grafo
 Como mantenedor del panteón quiero conservar solo los IDs que Vár y Heimdall citan para que el protocolo de traspaso tenga menos piezas. Cada requisito MUST llevar `REQ-NNN` y cada tarea `T-n`; el plan de tareas MUST ser un `tasks.md` sin `plan.json` ni dependencias.

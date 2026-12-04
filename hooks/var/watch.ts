@@ -13,6 +13,7 @@ import {
   CORRECTION_TEXT,
   buildJudgePrompt,
   changeCandidates,
+  changeDirs,
   cleanVerdict,
   isEndSkill,
   isStartSkill,
@@ -336,12 +337,35 @@ async function readIf($: Engine, path: string): Promise<string | null> {
   }
 }
 
+/**
+ * Skill de cierre (Heimdall, verify, archive). Si sus argumentos nombran algún change y ninguno es el vigilado,
+ * es de otra historia: no cierra. Sin change nombrado, o con el vigilado, cierra.
+ */
+export async function onEndSkill($: Engine, skill: unknown, args: unknown): Promise<void> {
+  const w = await readWatch($)
+  if (w.source === 'openspec' && w.changeName) {
+    const dirs = changeDirs(args)
+    const cwd = await $.session.cwd()
+    // Solo cuentan los nombres de changes que existen (su tasks.md se lee); el vigilado cuenta siempre que se nombre.
+    const named = new Set<string>()
+    for (const n of new Set([...changeCandidates(args), ...dirs.keys()])) {
+      if (n === w.changeName) named.add(n)
+      else if ((await readIf($, `${dirs.get(n) ?? `${cwd}/openspec/changes/${n}`}/tasks.md`)) !== null) named.add(n)
+    }
+    if (named.size > 0 && !named.has(w.changeName)) return
+  }
+  await closeWatch($, `Empezó la validación (${skill})`)
+}
+
 /** Brokkr o apply de OpenSpec: `tasks.md` del change identificado. */
 export async function onApplyStarted($: Engine, args: unknown, explicitOnly: boolean): Promise<void> {
   const current = await readWatch($)
   if (current.source === 'plan-mode' && (current.status === 'activo' || current.status === 'desactivado')) return
   const cwd = await $.session.cwd()
-  const taskPath = (name: string) => `${cwd}/openspec/changes/${name}/tasks.md`
+  // Un worktree vive fuera del cwd de la sesión: la ruta absoluta del encargo manda sobre `${cwd}`.
+  const dirs = changeDirs(args)
+  const changeBase = (name: string) => dirs.get(name) ?? `${cwd}/openspec/changes/${name}`
+  const taskPath = (name: string) => `${changeBase(name)}/tasks.md`
   let candidates = changeCandidates(args)
   if (explicitOnly) {
     const text = typeof args === 'string' ? args : ''
@@ -383,7 +407,8 @@ export async function onApplyStarted($: Engine, args: unknown, explicitOnly: boo
       return
     }
   }
-  const base = `${cwd}/openspec/changes/${name}`
+  if (name === null) return
+  const base = changeBase(name)
   const context: string[] = []
   for (const f of ['proposal.md', 'design.md']) if ((await readIf($, `${base}/${f}`)) !== null) context.push(`${base}/${f}`)
   await activate($, {
@@ -456,8 +481,9 @@ export async function handleToolCall($: Engine, e: Ev, next: (e: any) => Promise
   await safely(async () => {
     await ensureSetup($)
     if (tool === 'Skill') {
-      if (isEndSkill(e.skill)) await closeWatch($, `Empezó la validación (${e.skill})`)
-      else if (isStartSkill(e.skill)) await onApplyStarted($, e.args, false)
+      if (isEndSkill(e.skill)) await onEndSkill($, e.skill, e.args)
+      // El arranque vale solo desde el hilo principal: el `/opsx:apply` de un Brokkr lanzado con `Agent` no activa Vár.
+      else if (isStartSkill(e.skill) && !agentId) await onApplyStarted($, e.args, false)
     }
     reserved = await countCall($, e, tool, thread, agentId)
   })

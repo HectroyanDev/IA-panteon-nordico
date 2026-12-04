@@ -35,7 +35,7 @@ Fold the answers. Do not sketch implementations "while we wait", and never answe
 
 ## Confirmation gate
 
-OpenSpec path: write 1–3 user stories in the user's language, in the message, instead of the six-field restate. Each story:
+OpenSpec path: write the user stories in the user's language, in the message, instead of the six-field restate. One story is one change; more than one is an epic (`openspec/epics/<épica>.md`) with no cap on how many (the 1–3 guide is per change). Each story:
 
 - **Como** <rol> **quiero** <capacidad> **para** <beneficio>
 - 3–5 scenarios as acceptance criteria (`WHEN` … `THEN` …), observable, no implementation detail

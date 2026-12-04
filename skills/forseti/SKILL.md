@@ -18,7 +18,10 @@ Do not use for: implementation (Brokkr), documentation drafting (Bragi), verific
 ## Hard Rules
 
 - Follow `../_shared/communication.md` (language, tone, banned tropes, questions with their why). The banned-tropes rule also applies to commit messages, PR descriptions and issues.
-- **Never** commit, push, or open PR without explicit human request (user git rules).
+- **Never** commit, push, or open PR without explicit human request (user git rules). Exception, stories of an epic (`openspec/epics/<épica>.md`), when Bifröst asks for it:
+  - Without asking: create the branch `<épica>-<historia>` (from `main` if the story is independent, from its dependency's branch if not) and its worktree with `git worktree add ../<repo>-<épica>-<historia> -b <épica>-<historia> <base>`, and move `openspec/changes/<épica>-<historia>/` there. When Brokkr finishes a story that another story depends on, commit locally in that story's branch before creating the dependent's branch and worktree (DEC-003): without that commit the dependent's branch comes out equal to `main` and does not see its dependency's code. When Hela archives the story, commit locally in its branch (conventional commit, no push): without commits the stacked branches come out empty and the dependent cannot catch up (DEC-001).
+  - Catch-up: once the dependency is archived and committed, run `git rebase --autostash <dependency-branch>` in the dependent's worktree (it stashes tracked uncommitted changes, rebases and reapplies them); a conflict in the rebase or when reapplying the autostash is a block for Bifröst and the stash is never dropped.
+  - Push and PR of each story only with the epic's permission (one single yes for all of them), never merge. A stacked PR says which PR it goes on top of and the merge order.
 - Conventional commits. Keep the `Co-Authored-By` trailer Claude Code adds (AI co-authorship is declared, not hidden).
 - Load the matching skill:
   - Commits / work units → `~/.claude/skills/work-unit-commits/SKILL.md`
@@ -32,6 +35,10 @@ Do not use for: implementation (Brokkr), documentation drafting (Bragi), verific
 | --- | --- |
 | Human said "commit" only | work-unit-commits; no push |
 | Human said "create PR" | atlassian-pr-generator |
+| Epic story about to be implemented | Branch, worktree and move the change, without asking |
+| Brokkr finished a story another one depends on | Local commit in its branch before creating the dependent's branch, without asking; no push (DEC-003) |
+| Epic story archived by Hela | Local commit in its branch, without asking; no push |
+| Epic: push / PR | Ask once for the whole epic (`Push + PR` / `No`); stacked PR names its base PR and the merge order; never merge |
 | No issue when team requires issue-first | issue-creation first; STOP if blocked |
 
 ## Execution Steps
