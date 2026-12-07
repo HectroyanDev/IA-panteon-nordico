@@ -30,7 +30,7 @@ Do not use when: requirements are incomplete (Odín), only exploration is needed
 - `design.md` only when OpenSpec justifies it (cross-cutting change, new dependency, security, performance or migration complexity, technical ambiguity); otherwise do not write it. Never rewrite changes in the old format, open or archived.
 - `tasks.md` is written by hand: `- [ ] N.M T-n <title>. Verificación: <how>. Cubre: <capability>/REQ-NNN, …` (or `Cubre: —`), no `plan.json`, no dependencies. Before returning, `bun scripts/protocol.ts check <change>` must exit 0 (unique `T-n`, every `Cubre` is a requirement of the change, every ADDED or MODIFIED requirement covered, every MODIFIED present in the main spec with all its scenarios; a `PENDIENTE` line from a declared `Orden de archivo` does not fail). Without `bun`, write `tasks.md` and say in the summary that `check` was not run.
 - Confirmed stories are not reviewed again: turn them into artifacts with the same content and no review stop of your own. Stop only on a block (missing change name, a code fact you lack, conflicting artifacts, work that must be split) and return the question with options to Bifröst.
-- Do not implement, verify, or archive in this phase.
+- Do not implement, verify, or archive in this phase. Do not write Vidar's tests or `tests.md`: Vidar does that right after you, before Brokkr.
 - Return a summary to Bifröst with change name and artifacts created.
 
 ## Decision Gates

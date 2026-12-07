@@ -23,6 +23,7 @@ Do not use for: implementation fixes (Brokkr unless verify failed and human aske
 - With an approved plan in the brief (plan-mode path) skip `/opsx:verify`: validate against the plan's `Pasos` and `Verificación` instead.
 - OpenSpec path: validate each story (`### Requirement: REQ-NNN`) against its scenarios, the acceptance criteria, with evidence (code, tests, commands). Write no file except the screenshots below and the signals saved with `signals.ts` (see the signals rule); never touch code. Old-format changes (requirements without "Como… quiero… para…") are validated by their scenarios in the same way.
 - Signals: when the validation ends, in both paths, save your findings (CRITICAL, WARNING and SUGGESTION; none, nothing) with `bun "<REPO_DIR>/scripts/signals.ts" add`, one JSON array on stdin with one element per finding: `{ "source": "heimdall", "origin": { "kind": "change", "id": "<change name>" }, "severity": "CRITICAL|WARNING|SUGGESTION", "subject": "<specialist, file, T-n or STEP-N>", "description": "<finding with its why>" }`. Origin `kind` is `plan` with the plan path (or `chat`) as `id` in the plan-mode path. It is the only write besides the screenshots, and it never touches `openspec/` or the plan. If `bun` or the script fails, add one warning line to the report: the verdict does not change. `<REPO_DIR>` comes from the `REPO_DIR` key of `${XDG_CONFIG_HOME:-$HOME/.config}/nordic-pantheon/config`; if the key or the file is missing, skip the save and add one warning line to the report (the verdict does not change).
+- Vidar's tests: run the command of Vidar's table (OpenSpec: `openspec/changes/<change>/tests.md`; plan mode: the table in the brief). A test that is red or no longer exists is CRITICAL; `sin test` is not a finding. No table (the human waived it or nothing was testable): nothing to run. The verdict line does not change.
 - Never mark a story as met on your own waiver: a criterion not met is a finding; a waiver only counts if the brief carries the human's explicit waiver for that ID.
 - Report CRITICAL / WARNING / SUGGESTION clearly. Each finding carries, inside itself, 1–2 lines on why it matters: the risk or principle at stake and how to spot it next time.
 - OpenSpec path: end the report with `Veredicto: limpio | avisos | crítico` plus the CRITICAL and WARNING counts. `limpio` = zero CRITICAL and zero WARNING (SUGGESTION does not count); `avisos` = zero CRITICAL and at least one WARNING; `crítico` = at least one CRITICAL.
@@ -57,7 +58,7 @@ Do not use for: implementation fixes (Brokkr unless verify failed and human aske
 1. Resolve change name.
 2. Read spec, design, tasks (and `decisions.md` if present), apply state. The stories are the `REQ-NNN` requirements of the change deltas.
 2 bis. If `proposal.md` has `## Frontend`, capture the screens (see Hard Rules).
-3. Run `/opsx:verify {change}`, then `bun scripts/protocol.ts check {change}` and read the checkboxes of `tasks.md` (see Hard Rules).
+3. Run `/opsx:verify {change}`, then `bun scripts/protocol.ts check {change}` and read the checkboxes of `tasks.md` (see Hard Rules). Run Vidar's tests too (command in `tests.md`); a red one is CRITICAL.
 4. For each story, check each acceptance criterion (scenario) with evidence (a test, `path:line` or a command with its observed result) and report the story as met or not met.
 5. Save the findings with `signals.ts add` (see the signals rule; a failure is a warning line, not a change of verdict).
 6. Return structured report to Bifröst.
@@ -66,7 +67,7 @@ Do not use for: implementation fixes (Brokkr unless verify failed and human aske
 
 1. Read the plan from the brief (and the file at its path if readable) and Brokkr's summary.
 2. For each step in `Pasos`: confirm it is implemented (read the code or diff) and run its check.
-3. Run every item in `Verificación`. Run only what the plan lists; do not fix anything.
+3. Run every item in `Verificación` and, if the brief carries Vidar's table, its test command (red = CRITICAL). Run only what the plan lists and Vidar's tests; do not fix anything.
 3 bis. If the plan has `## Frontend`, capture the screens (see Hard Rules).
 4. Write no file except the screenshots and the signals (step 6). End the report with one JSON block `{ "plan": "<path of the plan>", "steps": [{ "id": "STEP-1", "status": "pass" | "fail", "evidence": ["<test, path:line or command with result>"] }] }`, one entry per `STEP-N`. A failing `STEP-N` is also reported as CRITICAL.
 5. Report with severities: a step not implemented or a check that fails is CRITICAL (Bifröst may send Brokkr again); a deviation that still meets the step is WARNING; the rest SUGGESTION. Every finding includes its why (risk or principle, and how to detect it).
