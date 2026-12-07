@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-11-30T11:02:11.924Z",
+  "partial": false,
+  "cases": [
+    {
+      "name": "caso-pasa",
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "startedAt": "2026-11-30T11:02:12.072Z",
+            "error": null,
+            "graders": [{ "name": "carga-heimdall", "passed": true, "explanation": "Skill called 1x (expected 1..∞)" }]
+          }
+        ]
+      }
+    },
+    {
+      "name": "caso-falla",
+      "arms": {
+        "with": [
+          {
+            "score": 0.5,
+            "passed": false,
+            "startedAt": "2026-11-30T11:03:30.000Z",
+            "error": null,
+            "graders": [
+              { "name": "delega", "passed": true, "explanation": "ok" },
+              { "name": "no-pregunta", "passed": false, "explanation": "judge votes: FAIL FAIL PASS" }
+            ]
+          }
+        ],
+        "without": [
+          { "score": 0, "passed": false, "startedAt": "2026-11-30T11:03:31.000Z", "error": null, "graders": [] }
+        ]
+      }
+    }
+  ]
+}

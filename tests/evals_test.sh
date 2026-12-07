@@ -21,13 +21,20 @@ for d in /usr/local/bin /usr/bin /bin; do
   done
 done
 
+# Directorio con solo `bun` (si existe en esta máquina), para los casos con señales.
+BUNBIN="$SUITE/bunbin"
+mkdir -p "$BUNBIN"
+BUN_REAL="$(command -v bun 2>/dev/null || true)"
+[ -n "$BUN_REAL" ] && ln -s "$BUN_REAL" "$BUNBIN/bun"
+
 PASS=0 FAIL=0 FAILED=()
 
 setup() {
   CASE_DIR="$(mktemp -d "$SUITE/case.XXXXXX")"
   export FAKE_EVAL_LOG="$CASE_DIR/calls.txt"
   export PATH="$FAKE_BIN:$SYSBIN"
-  unset FAKE_EVAL_RC FAKE_EVAL_NEWREPORT
+  unset FAKE_EVAL_RC FAKE_EVAL_NEWREPORT FAKE_EVAL_AGGREGATE
+  export NORDIC_SIGNALS_DIR="$CASE_DIR/signals"
   export EVALS_RESULTS_DIR="$CASE_DIR/results"
   mkdir -p "$EVALS_RESULTS_DIR/viejo"
   OUT="$CASE_DIR/out.txt"
@@ -152,6 +159,29 @@ rc_is 0; ! grep -qF 'Informe:' "$OUT" || fail "imprime informe antiguo"
 export FAKE_EVAL_NEWREPORT=1
 run
 rc_is 0; out_has 'results/nuevo/report.html'
+end_case
+
+case_ "señales: con un informe agregado, cada eval queda en NORDIC_SIGNALS_DIR"
+export FAKE_EVAL_AGGREGATE="$SRC_DIR/tests/fixtures/signals/aggregate-result.json"
+export PATH="$FAKE_BIN:$SYSBIN:$BUNBIN"
+run
+rc_is 0
+[ "$(find "$NORDIC_SIGNALS_DIR/eval" -name '*.json' 2>/dev/null | wc -l | tr -d ' ')" = 2 ] || fail "señales de eval guardadas: esperadas 2"
+end_case
+
+case_ "señales: el código de salida de claude se conserva al guardarlas"
+export FAKE_EVAL_AGGREGATE="$SRC_DIR/tests/fixtures/signals/aggregate-result.json" FAKE_EVAL_RC=1
+export PATH="$FAKE_BIN:$SYSBIN:$BUNBIN"
+run
+rc_is 1
+[ -d "$NORDIC_SIGNALS_DIR/eval" ] || fail "no se guardaron las señales"
+end_case
+
+case_ "señales: sin bun en el PATH avisa y el código de salida no cambia"
+export FAKE_EVAL_AGGREGATE="$SRC_DIR/tests/fixtures/signals/aggregate-result.json" FAKE_EVAL_RC=2
+run
+rc_is 2; out_has 'sin `bun`'
+[ ! -d "$NORDIC_SIGNALS_DIR/eval" ] || fail "guardó señales sin bun"
 end_case
 
 printf '\n%d ok, %d fallan\n' "$PASS" "$FAIL"

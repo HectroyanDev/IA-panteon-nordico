@@ -4,8 +4,12 @@
 set -u
 printf '%s\n' "$*" >>"${FAKE_EVAL_LOG:?FAKE_EVAL_LOG sin definir}"
 # FAKE_EVAL_NEWREPORT=1 simula que `claude plugin eval` genera un informe nuevo.
-if [ "${FAKE_EVAL_NEWREPORT:-0}" = 1 ] && [ -n "${EVALS_RESULTS_DIR:-}" ]; then
+if [ "${FAKE_EVAL_NEWREPORT:-0}" = 1 ] || [ -n "${FAKE_EVAL_AGGREGATE:-}" ] && [ -n "${EVALS_RESULTS_DIR:-}" ]; then
   sleep 0.05
   mkdir -p "$EVALS_RESULTS_DIR/nuevo" && : >"$EVALS_RESULTS_DIR/nuevo/report.html"
+fi
+# FAKE_EVAL_AGGREGATE=<archivo> deja además ese aggregate-result.json en el informe nuevo.
+if [ -n "${FAKE_EVAL_AGGREGATE:-}" ] && [ -n "${EVALS_RESULTS_DIR:-}" ]; then
+  mkdir -p "$EVALS_RESULTS_DIR/nuevo" && cp "$FAKE_EVAL_AGGREGATE" "$EVALS_RESULTS_DIR/nuevo/aggregate-result.json"
 fi
 exit "${FAKE_EVAL_RC:-0}"
