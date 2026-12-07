@@ -86,4 +86,15 @@ RC=$?
 # Solo si esta ejecución generó un informe nuevo (posterior a la marca).
 LATEST="$(find "$RESULTS_DIR" -mindepth 1 -maxdepth 1 -type d -newer "$MARK" 2>/dev/null | sort | tail -n 1)"
 [ -n "$LATEST" ] && echo "Informe: ${LATEST%/}/report.html"
+
+# Guarda el resultado de cada eval en el almacén de señales (saga-senales, D6).
+# Un fallo es un aviso: el código de salida sigue siendo el de `claude plugin eval`.
+if [ -n "$LATEST" ] && [ -f "${LATEST%/}/aggregate-result.json" ]; then
+  if command -v bun >/dev/null 2>&1; then
+    bun "$REPO_DIR/scripts/signals.ts" add-evals "${LATEST%/}/aggregate-result.json" >/dev/null ||
+      echo "tests/evals.sh: aviso: no se pudieron guardar las señales de las evals" >&2
+  else
+    echo "tests/evals.sh: aviso: sin \`bun\` no se guardan las señales de las evals" >&2
+  fi
+fi
 exit "$RC"

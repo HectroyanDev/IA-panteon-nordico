@@ -845,6 +845,63 @@ async function recordDrift($: Engine, entry: LogEntry): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------------- señales (saga-senales, D5)
+
+/**
+ * Checkout principal del repo (D2). El módulo no ejecuta git: en un worktree `<cwd>/.git` es un archivo
+ * `gitdir: <principal>/.git/worktrees/<n>`; en un checkout normal es un directorio (la lectura falla).
+ * Ante cualquier otra cosa o un error, el propio cwd.
+ */
+export async function mainCheckout($: Engine, cwd: string): Promise<string> {
+  try {
+    const raw = await $.fs.read(`${cwd}/.git`)
+    const m = typeof raw === 'string' ? /^gitdir:\s*(.+?)\s*$/m.exec(raw) : null
+    if (!m) return cwd
+    const gitdir = m[1].startsWith('/') ? m[1] : `${cwd}/${m[1]}`
+    const i = gitdir.lastIndexOf('/.git/worktrees/')
+    return i > 0 ? gitdir.slice(0, i) : cwd
+  } catch {
+    return cwd
+  }
+}
+
+/** Guarda un desvío en el almacén de señales, fuera del repo (mismo formato que `scripts/signals.ts`). Un fallo deja una nota y nada más. */
+async function recordSignal($: Engine, entry: LogEntry): Promise<void> {
+  if (entry.verdict !== 'desvío') return
+  const w = await readWatch($)
+  const origin = w.source === 'openspec' ? (w.changeName ? { kind: 'change', id: w.changeName } : null) : w.path ? { kind: 'plan', id: w.path } : null
+  if (!origin) return
+  try {
+    const override = await $.env.get('NORDIC_SIGNALS_DIR')
+    let dir: string
+    if (override && override.trim()) dir = override.trim()
+    else {
+      const xdg = await $.env.get('XDG_STATE_HOME')
+      const home = await $.env.get('HOME')
+      dir = `${xdg && xdg.trim() ? xdg.trim() : `${home ?? ''}/.local/state`}/nordic-pantheon/signals`
+    }
+    const at = new Date(entry.at).toISOString()
+    const id = Math.random().toString(36).slice(2, 8)
+    const signal = {
+      schema_version: 1,
+      source: 'var',
+      at,
+      repo: await mainCheckout($, await $.session.cwd()),
+      origin,
+      severity: 'desvío',
+      subject: entry.thread,
+      description: entry.reason || entry.planStep || 'desvío',
+      extra: { ref: entry.ref ?? '', planStep: entry.planStep, correction: entry.correction, persistent: entry.persistent, origin: entry.origin === 'manual' ? '/var' : 'auto' },
+    }
+    await $.fs.write(`${dir}/var/${at.replace(/:/g, '-')}-${id}.json`, JSON.stringify(signal, null, 2) + '\n')
+  } catch (err) {
+    const failure = `no se pudo guardar la señal (${trunc(String(err), 100)})`
+    await editWatch($, x => {
+      if (!x.notes.includes(failure)) x.notes = [...x.notes, failure]
+    })
+  }
+}
+
 /** Una sola vía de reconducción para el juicio automático (`auto`) y `/var` (`manual`). */
 export async function applyVerdict($: Engine, v: ThreadVerdict, origin: LogOrigin, ctx: ApplyContext, usage?: LogUsage): Promise<Applied> {
   const now = await $.clock.now()
@@ -911,6 +968,7 @@ export async function applyVerdict($: Engine, v: ThreadVerdict, origin: LogOrigi
   }
   await addLog($, entry)
   await recordDrift($, entry)
+  await recordSignal($, entry)
   if (v.verdict === 'desvío') await notifyDesvio($, notifyText(v.thread, v.planStep, persistent))
   const outcome =
     v.verdict !== 'desvío'

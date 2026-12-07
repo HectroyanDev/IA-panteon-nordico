@@ -1116,8 +1116,70 @@ test('drift.json: plan mode no escribe ningún archivo', async ($, on) => {
   await calls($, 40, { agentId: 'sub1' })
   await w.clock.settle()
   await report($, desvio('sub1').threads, { agentId: 'v' })
-  expect(w.writes).toEqual([])
+  expect(w.writes.filter(x => !x.path.includes('/nordic-pantheon/signals/'))).toEqual([])
   expect((await log($)).length).toBeGreaterThan(0)
+})
+
+// ---------------------------------------------------------------- señales (saga-senales)
+
+const SIGNALS = '/home/h/.local/state/nordic-pantheon/signals/var/'
+const signalWrites = (w: any) => w.writes.filter((x: any) => x.path.startsWith(SIGNALS))
+
+test('señales: un desvío en plan mode escribe en el almacén y nada bajo openspec/ ni en el plan', async ($, on) => {
+  const w = await world($, on, { alive: ['sub1'] })
+  await approvePlan($, w)
+  const planBefore = w.files[PLAN]
+  await report($, [{ ...desvio('sub1').threads[0], ref: 'STEP-1' }], { agentId: 'v' })
+  const sigs = signalWrites(w)
+  expect(sigs).toHaveLength(1)
+  const s = JSON.parse(sigs[0].text)
+  expect(s).toMatchObject({ schema_version: 1, source: 'var', severity: 'desvío', subject: 'sub1', origin: { kind: 'plan', id: PLAN }, description: 'refactoriza auth' })
+  expect(s.extra).toMatchObject({ ref: 'STEP-1', planStep: 'Paso 1: locale', persistent: false, origin: '/var' })
+  expect(w.writes.some((x: any) => x.path.includes('/openspec/'))).toBe(false)
+  expect(w.files[PLAN]).toBe(planBefore)
+})
+
+test('señales: un desvío en OpenSpec guarda origen change; alineado y menor no escriben', async ($, on) => {
+  const w = await fooWorld($, on, { alive: ['sub1'] })
+  await startApply($)
+  await report($, [{ ...desvio('sub1').threads[0], verdict: 'alineado' }, { ...desvio('sub1').threads[0], verdict: 'menor' }], { agentId: 'v' })
+  expect(signalWrites(w)).toEqual([])
+  await report($, [{ ...desvio('sub1').threads[0], ref: 'T-3' }], { agentId: 'v' })
+  const sigs = signalWrites(w)
+  expect(sigs).toHaveLength(1)
+  expect(JSON.parse(sigs[0].text).origin).toEqual({ kind: 'change', id: 'add-foo' })
+})
+
+test('señales: repo es el checkout principal desde un worktree de épica', async ($, on) => {
+  const w = await world($, on, { alive: ['sub1'], files: { '/work/.git': 'gitdir: /home/h/proy/.git/worktrees/saga-x\n' } })
+  await approvePlan($, w)
+  await report($, desvio('sub1').threads, { agentId: 'v' })
+  expect(JSON.parse(signalWrites(w)[0].text).repo).toBe('/home/h/proy')
+})
+
+test('señales: repo es el cwd en un checkout normal (.git es un directorio)', async ($, on) => {
+  const w = await world($, on, { alive: ['sub1'], files: { '/work/.git/HEAD': 'ref: refs/heads/main\n' } })
+  await approvePlan($, w)
+  await report($, desvio('sub1').threads, { agentId: 'v' })
+  expect(JSON.parse(signalWrites(w)[0].text).repo).toBe('/work')
+})
+
+test('señales: repo es el cwd si .git no se puede leer o no es de un worktree', async ($, on) => {
+  const w = await world($, on, { alive: ['sub1'] })
+  await approvePlan($, w)
+  await report($, desvio('sub1').threads, { agentId: 'v' })
+  expect(JSON.parse(signalWrites(w)[0].text).repo).toBe('/work')
+  w.files['/work/.git'] = 'basura'
+  await report($, desvio('sub1').threads, { agentId: 'v' })
+  expect(JSON.parse(signalWrites(w).at(-1).text).repo).toBe('/work')
+})
+
+test('señales: un fallo de escritura deja una nota y la corrección sigue', async ($, on) => {
+  const w = await world($, on, { failWrite: true, alive: ['sub1'] })
+  await approvePlan($, w)
+  await report($, desvio('sub1').threads, { agentId: 'v' })
+  expect((await watch($)).notes.join(' ')).toMatch(/no se pudo guardar la señal/)
+  expect((await log($)).at(-1).via).toBe('append')
 })
 
 test('drift.json: un fallo de escritura deja aviso y la corrección sigue', async ($, on) => {
@@ -1135,7 +1197,7 @@ test('drift.json: uno de otra versión no se sobrescribe', async ($, on) => {
   await startApply($)
   await report($, [{ ...desvio('sub1').threads[0], ref: 'T-2' }], { agentId: 'v' })
   expect(w.files[DRIFT]).toBe(other)
-  expect(w.writes).toEqual([])
+  expect(w.writes.filter(x => !x.path.includes('/nordic-pantheon/signals/'))).toEqual([])
   expect((await watch($)).notes.join(' ')).toMatch(/schema_version no soportada/)
 })
 

@@ -377,6 +377,23 @@ Los resultados quedan en `evals/results/<fecha>/` (`aggregate-result.json` y `re
 
 Límites del sandbox de `claude plugin eval`: no tiene `AskUserQuestion` ni `EnterPlanMode` (Bifröst sigue en plan mode con el plan en el chat; ver `plan-mode-without-tool`), así que los casos comprueban las preguntas por el texto de la respuesta, y `bifrost-plan-mode-route` usa un grader `llm`. `Bash` solo admite comprobaciones de solo lectura. El Mimir de `munin-mimir-empty` es un simulado de `evals/mocks/mimisbrunnr/`.
 
+## Señales
+
+Las señales de calidad que antes se perdían al cerrar la conversación quedan guardadas fuera del repo, en `${XDG_STATE_HOME:-$HOME/.local/state}/nordic-pantheon/signals/<fuente>/`, un JSON por señal (`NORDIC_SIGNALS_DIR` cambia la carpeta; el instalador no la toca):
+
+| Fuente | Qué se guarda | Quién lo escribe |
+| --- | --- | --- |
+| `heimdall` | Cada hallazgo (CRITICAL, WARNING, SUGGESTION) con su especialista o archivo, la descripción y el change o plan de origen, en OpenSpec y en plan mode | Heimdall, con `scripts/signals.ts add` |
+| `var` | Cada juicio `desvío`, automático o de `/var`, con su hilo, su `ref` y el plan o change de origen | El módulo de Vár |
+| `eval` | El resultado de cada eval (`pass` o `fail`, con el motivo de los graders que fallan) y la fecha de la ejecución | `tests/evals.sh`, con `scripts/signals.ts add-evals` |
+
+Un fallo al guardar nunca cambia un veredicto, un juicio ni el código de salida de `tests/evals.sh` (sin `bun`, el script avisa). En plan mode no se escribe nada bajo `openspec/` ni se toca el plan aprobado. Para leerlas:
+
+```bash
+bun scripts/signals.ts list                              # todas, ordenadas por fecha
+bun scripts/signals.ts list --since 2026-12-01 --source heimdall
+```
+
 ## Medir tokens
 
 Para saber cuántos tokens gasta cada especialista antes de optimizar nada. Dos herramientas y un panel; ninguna cambia el comportamiento del panteón.
@@ -466,12 +483,17 @@ Capturas de las pantallas cambiadas en la entrega. El plan de Odín (plan mode) 
 
 Nuevo especialista Sindri (`nordic-pantheon:sindri`): prepara y aplica con un solo sí cada ronda de revisión de una PR propia de GitHub (hilos sin resolver, checks en rojo, conflictos, changes requested), con vista previa y sin fusionar ni pedir nueva revisión. Bifröst lo ofrece tras abrir Forseti una PR. Brokkr acepta el encargo "Ronda de Sindri" y Forseti trata el sí de la ronda como permiso explícito para commit y push (y `git merge origin/<base>`, nunca rebase). Ver "Sindri: rondas de revisión de una PR propia". Sin cambios incompatibles.
 
+## Cambios en 1.16.0
+
+Señales de calidad guardadas fuera de la conversación: Heimdall guarda sus hallazgos (OpenSpec y plan mode), el módulo de Vár sus desvíos y `tests/evals.sh` el resultado de cada eval, en `${XDG_STATE_HOME:-$HOME/.local/state}/nordic-pantheon/signals/` con `scripts/signals.ts` (`add`, `add-evals`, `list`). Ver "Señales". Sin cambios incompatibles.
+
 ## Pruebas
 
 ```bash
 bash tests/install_test.sh
 bash tests/evals_test.sh
 bash tests/protocol_test.sh
+bash tests/signals_test.sh
 node --test tests/midgard/*.test.mjs
 node --test tests/tyr/*.test.mjs
 node --test tests/sindri/*.test.mjs
@@ -483,6 +505,8 @@ tsc -p .
 `claude plugin test .` ejecuta `hooks/var.test.tsx` (reloj y `model.complete` simulados, sin llamadas reales). `tsc -p .` comprueba los tipos del módulo con los tipos que el motor deja en `.claude-plugin/types/` al cargar el mod (ignorados por git).
 
 `protocol_test.sh` prueba `scripts/protocol.ts` (IDs y `check` sobre `tasks.md` y sobre los MODIFIED) sobre `tests/fixtures/protocol/`, un `openspec/` de juguete por caso, sin red ni modelo. Necesita `bun`.
+
+`signals_test.sh` prueba `scripts/signals.ts` (`add`, `add-evals`, `list`, el `repo` desde un worktree y los archivos corruptos) con un almacén temporal en `NORDIC_SIGNALS_DIR`, sin tocar el real. Necesita `bun`.
 
 `install_test.sh` ejecuta el instalador con `HOME` temporal y `claude`, `uv`, `pipx`, `graphify`, `git` y `go` falsos, con un `PATH` sin los reales; no toca tu instalación.
 
