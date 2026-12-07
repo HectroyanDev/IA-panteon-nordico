@@ -218,7 +218,7 @@ Flujo:
 2. Odín te pregunta lo que falte (si necesita datos del código, Bifröst los pide a Hugin) y escribe el plan con las secciones Requisitos, Enfoque, Pasos (cada uno con su comprobación) y Verificación.
 3. Bifröst presenta el plan con `ExitPlanMode`. Tu aprobación es el sí explícito, sustituye al `Sí, confirmo` de Odín y sin ella no se implementa. Si rechazas o pides cambios, sigues en plan mode y Odín ajusta el plan.
 4. Brokkr implementa los pasos desde el plan aprobado (sin `tasks.md` ni `/opsx:apply`, y sin tocar el archivo de plan).
-5. Heimdall valida contra los pasos y la Verificación del plan, con severidades CRITICAL, WARNING y SUGGESTION. Con todo en verde se ofrece Forseti o Munin, nunca Hela.
+5. Heimdall valida contra los pasos y la Verificación del plan, con severidades CRITICAL, WARNING y SUGGESTION. Si el plan declara `## Frontend`, captura además cada pantalla en escritorio y móvil y Bifröst te las envía en la entrega con `SendUserFile`. Con todo en verde se ofrece Forseti o Munin, nunca Hela.
 
 Sin `EnterPlanMode` (por ejemplo en el sandbox de evals), Odín escribe el plan en el chat con el mismo formato y para; tu sí explícito al plan ("apruebo el plan"; "ok" o "como veas" no cuentan) hace de aprobación y Bifröst delega en Brokkr y Heimdall con el plan copiado y la ruta "ninguna (plan en el chat)". Sin archivo de plan, Vár no vigila y Bifröst te lo dice en la entrega.
 
@@ -242,7 +242,7 @@ Push y PR de cada historia llevan un único permiso de la épica, nunca merge; l
 
 ## Contratos de traspaso
 
-Los especialistas se pasan el trabajo con formatos fijos que una máquina puede comprobar, para medir cada fase contra criterios concretos y trazables. Aplican al camino OpenSpec; el plan mode solo añade `STEP-N` y no escribe archivos. El detalle normativo está en la capability `pantheon-handoff-contracts` del change `add-bifrost-protocol`.
+Los especialistas se pasan el trabajo con formatos fijos que una máquina puede comprobar, para medir cada fase contra criterios concretos y trazables. Aplican al camino OpenSpec; el plan mode solo añade `STEP-N` y no escribe archivos (salvo las capturas de frontend en el scratchpad cuando hay `## Frontend`). El detalle normativo está en la capability `pantheon-handoff-contracts` del change `add-bifrost-protocol`.
 
 | Contrato | Quién lo escribe | Dónde | Qué es |
 | --- | --- | --- | --- |
@@ -250,9 +250,9 @@ Los especialistas se pasan el trabajo con formatos fijos que una máquina puede 
 | `tasks.md` | Skuld | `openspec/changes/<name>/tasks.md` | Escrito a mano, sin grafo de dependencias. Cada casilla es `- [ ] N.M T-n título. Verificación: … Cubre: <capability>/REQ-NNN, …`; el orden de las tareas es el de trabajo |
 | `drift.json` | Vár (módulo) | `openspec/changes/<name>/drift.json` | Registro de veredictos de Vár del change (hora, origen `auto` o `manual`, hilo, veredicto, `ref`, paso, motivo, corrección, persistencia). Solo se añade; en plan mode no se escribe |
 | `decisions.md` | Bifröst | `openspec/changes/<name>/decisions.md` | Solo las decisiones del humano que no quedan en ningún artefacto (`## DEC-NNN`). Sin decisiones así, no existe. Bifröst pasa su ruta y contenido en cada encargo sobre el change |
-| `STEP-N` | Odín | Sección Pasos del plan de plan mode | Pasos numerados; Brokkr informa por `STEP-N` y Heimdall cierra su informe con un bloque JSON por `STEP-N`, sin escribir archivos |
+| `STEP-N` | Odín | Sección Pasos del plan de plan mode | Pasos numerados; Brokkr informa por `STEP-N` y Heimdall cierra su informe con un bloque JSON por `STEP-N`, sin escribir archivos (salvo las capturas de frontend en el scratchpad cuando hay `## Frontend`) |
 
-`drift.json` lleva `"schema_version": 1`. Quien lea otra versión (o ninguna) lo trata como ausente y avisa. Heimdall no escribe archivos en el camino OpenSpec: informa de cada historia frente a sus criterios.
+`drift.json` lleva `"schema_version": 1`. Quien lea otra versión (o ninguna) lo trata como ausente y avisa. Heimdall no escribe archivos en el camino OpenSpec, salvo las capturas de frontend en el scratchpad cuando hay `## Frontend`: informa de cada historia frente a sus criterios.
 
 **`scripts/protocol.ts`.** Comprueba estos archivos. Se ejecuta con `bun` desde la raíz del repo del proyecto (la carpeta que contiene `openspec/`; `--root <dir>` apunta a otra):
 
@@ -445,6 +445,10 @@ Tyr gana un filtro previo (gate) y una pasada diurna. `skills/tyr/scripts/gate.m
 ## Cambios en 1.13.0
 
 Épicas: un trabajo de más de una historia se confirma una vez y cada historia avanza como un change propio (`<épica>-<historia>`), en paralelo (hasta 3 Brokkr, cada uno en su worktree) y se cierra con su rama y su PR sin esperar a las demás. Cambia `hooks/var/watch.ts` (`onApplyStarted` acepta la ruta absoluta de un worktree), `bun scripts/protocol.ts check` (`PENDIENTE` si el change de `Orden de archivo` no está ni abierto ni archivado en el `--root`), Bifröst (sección Épicas) y las skills de Odín, Skuld, Brokkr, Heimdall, Hela y Forseti. Cambio incompatible en la regla git: Forseti ya no pide permiso para ramas, worktrees y commits locales de las historias de una épica; push y PR siguen necesitando permiso. Al acabar el Brokkr de una dependencia, Forseti hace commit local de su implementación (DEC-003) antes de crear la rama de la dependiente; el commit al archivar sigue (DEC-001) y la puesta al día de la dependiente es `git rebase --autostash <rama-dependencia>`. `onEndSkill` solo cuenta como "change nombrado" los que existen, y `changeDirs` acepta rutas tras `(` o `[`.
+
+## Cambios en 1.14.0
+
+Capturas de las pantallas cambiadas en la entrega. El plan de Odín (plan mode) y el `proposal.md` de Skuld (OpenSpec) pueden llevar una sección opcional `## Frontend` con las pantallas, cómo llegar a cada una y cómo arrancar la app. Con ella, Heimdall arranca la app al validar y captura cada pantalla después de implementar, en escritorio (1440x900) y móvil (390x844), con Chrome sin cabeza; guarda los PNG en el scratchpad (`Capturas en:` del encargo de Bifröst), que es lo único que escribe, y su informe las lista por pantalla y tamaño. Bifröst las envía con `SendUserFile`, cada una con una línea sobre qué enseña; nada se guarda en el repo. Si la app no arranca o no se llega a una pantalla, Bifröst te pregunta (`Indicar comando o URL` / `Dispensar capturas`); una dispensa se anota en `decisions.md` en OpenSpec y la entrega lo dice. Solo se captura el después. Sin `## Frontend`, el flujo no cambia. Sin cambios incompatibles ni evals nuevos.
 
 ## Pruebas
 
