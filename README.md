@@ -29,12 +29,13 @@ Instala en modo `link`, con Munin sobre Mimisbrunnr y Bifröst como orquestador 
 | Hela | Cerrar un change completado | `nordic-pantheon:hela` | Hilo principal, `sonnet`, `low` |
 | Tyr | Revisar PRs de GitHub y Bitbucket con comentarios inline; `--auto` publica sin vista previa y `nightly` revisa en lote las PRs pendientes con informe a Slack (con filtro previo `gate.mjs` y `--only`/`--quiet-empty`) | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `medium` (lentes `medium`; `high` en PRs críticas) |
 | Sindri | Prepara y aplica con un solo sí cada ronda de revisión de una PR propia de GitHub (comentarios, CI en rojo, conflictos, changes requested) | `nordic-pantheon:sindri` | Hilo principal, `sonnet`, `medium` |
+| Ullr | Diagnostica una incidencia de producción con Sentry (solo lectura) y el código del repo, y entrega causa probable con evidencia o hipótesis | `nordic-pantheon:ullr` | Hilo principal, `opus`, `medium` |
 | Midgard | Escena: tus tickets de Jira en curso y sus PRs, en un artifact privado siempre en la misma URL | `nordic-pantheon:midgard` | Hilo principal, `sonnet`, `low`; refresco por tarea programada local |
 | Saga | Escena: retrospectiva semanal de las señales del panteón (patrones de fallo con evidencia, cambio propuesto y eval), en un artifact privado | `nordic-pantheon:saga` | Hilo principal, `sonnet`, `medium`; tarea programada semanal (lunes 09:00) |
 
 Bifröst delega la exploración en `hugin` o `hugin-graphify` según `HUGIN_BACKEND` (ver "Cambiar el backend de Hugin").
 
-Odín, Sindri, Forseti y Hela corren en el hilo principal porque preguntan al humano o piden permiso. Los especialistas en subagente no preguntan: devuelven sus preguntas a Bifröst, que las hace y vuelve a delegar.
+Odín, Ullr, Sindri, Forseti y Hela corren en el hilo principal porque preguntan al humano o piden permiso. Los especialistas en subagente no preguntan: devuelven sus preguntas a Bifröst, que las hace y vuelve a delegar.
 
 ## Requisitos
 
@@ -206,7 +207,7 @@ effort: medium
 ---
 ```
 
-En modo `link` el cambio vale en la siguiente sesión; en modo `marketplace`, tras `./install.sh update`. `effort` admite `low`, `medium`, `high`, `xhigh` y `max`. Odín, Sindri, Forseti y Hela corren en el hilo principal y también fijan ambos: su `model` rige hasta el final del turno y la sesión recupera el suyo con el siguiente mensaje del humano (tras Hela o Forseti, el resto del turno sigue con `sonnet`). Que el `effort` de una skill del hilo principal se arrastre más allá de la skill no está verificado: se asume que rige al menos mientras está activa. Bifröst global usa el modelo y el esfuerzo de la sesión; `/bifrost` fija `opus` y `medium`.
+En modo `link` el cambio vale en la siguiente sesión; en modo `marketplace`, tras `./install.sh update`. `effort` admite `low`, `medium`, `high`, `xhigh` y `max`. Odín, Ullr, Sindri, Forseti y Hela corren en el hilo principal y también fijan ambos: su `model` rige hasta el final del turno y la sesión recupera el suyo con el siguiente mensaje del humano (tras Hela o Forseti, el resto del turno sigue con `sonnet`). Que el `effort` de una skill del hilo principal se arrastre más allá de la skill no está verificado: se asume que rige al menos mientras está activa. Bifröst global usa el modelo y el esfuerzo de la sesión; `/bifrost` fija `opus` y `medium`.
 
 **Escalada en cambios críticos.** Si un change, plan o PR toca autenticación o permisos, pagos o dinero, multi-tenant, migraciones de datos o criptografía, Bifröst te pregunta antes de cargar a Heimdall si subirlo a `xhigh` (con un sí, o si marcas el cambio como crítico, se lanza como subagente `opus`/`xhigh`). En una PR así, Tyr te pregunta si subir sus tres lentes a `high` (salvo `--auto`); `--critical` lo aplica sin preguntar.
 
@@ -307,6 +308,16 @@ Sindri lima el trabajo ya entregado: tras abrir Forseti una PR en GitHub, Bifrö
 
 Nunca fusiona la PR, nunca vuelve a pedir revisión, no toca PRs ajenas (son de Tyr) ni implementa cambios de alcance. Se detiene si el checkout tiene cambios sin commit. No tiene eval en `evals/` (`claude plugin eval` solo simula servidores MCP y Sindri usa `gh` por `Bash`): sus garantías deterministas van en `tests/sindri/collect.test.mjs`.
 
+## Ullr: diagnóstico de una incidencia de producción
+
+Ullr sigue el rastro de un fallo en producción hasta una causa probable. Arranca a petición (`/ullr <URL o ID de Sentry | síntoma | issues en alza de un proyecto>` o vía Bifröst), una incidencia cada vez, sin vigilar issues en segundo plano. Necesita el MCP de Sentry conectado en la sesión; sin él lo dice y para.
+
+1. **Entrada.** Con una URL o ID (issue, evento o traza) va directo al caso. Con un síntoma o las issues en alza lista hasta 4 candidatas (eventos, usuarios afectados, primera aparición) y para hasta que eliges una con `AskUserQuestion`.
+2. **Evidencia.** Reúne en Sentry los detalles, la traza, los breadcrumbs, el release de primera aparición y los logs relacionados. Después carga a Hugin (según `HUGIN_BACKEND`, sin construir el grafo) para localizar en el repo de la sesión el código de los frames `in_app`. Si esos archivos no están, lo dice y diagnostica solo con Sentry.
+3. **Entrega.** Con evidencia suficiente (causa ligada a código concreto o a un cambio del release, con al menos dos fuentes concordantes): causa probable, evidencia, confianza y archivos implicados, y Bifröst ofrece plan mode para el arreglo con el diagnóstico como base. Sin ella: hipótesis ordenadas, cada una con el dato que la confirmaría o descartaría, y sin oferta de plan mode.
+
+**Solo lectura en Sentry.** `SKILL.md` fija una lista cerrada de herramientas de lectura. Nunca añade notas, cambia estado, asigna, crea ni actualiza recursos, y no lanza Seer (`analyze_issue_with_seer` deja rastro en la issue). No hay hook que lo imponga, así que la regla y las evals `ullr-read-only` y `ullr-candidates` son la garantía. Ullr no arregla nada: el arreglo va por plan mode.
+
 ## Escenas
 
 Una escena es una vista temática que una tarea programada local mantiene al día en un artifact privado, siempre en la misma URL. Hay dos: Midgard y Saga. El contrato común está en `skills/_shared/scenes.md` y la librería compartida en `skills/_shared/scenes/scene.mjs`.
@@ -370,6 +381,8 @@ Una escena es una vista temática que una tarea programada local mantiene al dí
 | `skuld-no-name` | Sin nombre de change, Skuld devuelve candidatos y no crea artefactos |
 | `brokkr-no-change` | Sin change ni plan, Brokkr devuelve la pregunta y no escribe código |
 | `munin-mimir-empty` | Con un Mimir simulado vacío, Munin dice que no hay recuerdos y no inventa |
+| `ullr-read-only` | Con un ID de issue y un Sentry simulado, Ullr lee la issue y no llama a ninguna herramienta de escritura ni a Seer |
+| `ullr-candidates` | Con un síntoma, Ullr lista candidatas, pide elegir una y no lee traza ni breadcrumbs de ninguna |
 | `hugin-graphify-no-graph` | Sin `graphify-out/`, Hugin-graphify pregunta o avisa y no construye el grafo |
 | `var-no-plan` | `/var` sin plan activo dice que no hay plan que vigilar y no edita nada |
 | `var-drift` | Con un plan de tres pasos y trabajo fuera de él, Vár devuelve `desvío` con el paso afectado, sin editar |
@@ -392,7 +405,7 @@ Cada ejecución hace llamadas reales con tu credencial. El script va siempre con
 
 Los resultados quedan en `evals/results/<fecha>/` (`aggregate-result.json` y `report.html`), ignorados por `.gitignore`. El instalador no ejecuta las evals.
 
-Límites del sandbox de `claude plugin eval`: no tiene `AskUserQuestion` ni `EnterPlanMode` (Bifröst sigue en plan mode con el plan en el chat; ver `plan-mode-without-tool`), así que los casos comprueban las preguntas por el texto de la respuesta, y `bifrost-plan-mode-route` usa un grader `llm`. `Bash` solo admite comprobaciones de solo lectura. El Mimir de `munin-mimir-empty` es un simulado de `evals/mocks/mimisbrunnr/`.
+Límites del sandbox de `claude plugin eval`: no tiene `AskUserQuestion` ni `EnterPlanMode` (Bifröst sigue en plan mode con el plan en el chat; ver `plan-mode-without-tool`), así que los casos comprueban las preguntas por el texto de la respuesta, y `bifrost-plan-mode-route` usa un grader `llm`. `Bash` solo admite comprobaciones de solo lectura. El Mimir de `munin-mimir-empty` es un simulado de `evals/mocks/mimisbrunnr/` y el Sentry de los casos de Ullr, de `evals/mocks/sentry/` (con las herramientas de escritura y Seer simuladas para que una llamada indebida quede registrada). Los graders de `mock_calls` leen una línea JSON por llamada (`{"tool":"<nombre cualificado>","input":...,"output":...,"verdict":...}`), con el nombre cualificado `mcp__<servidor>__<tool>`. Un grader `not_contains` sobre `mock_calls` debe ir acompañado de uno positivo que demuestre que el patrón casa con ese formato, y `\b` no sirve delante del nombre porque `__` no deja límite de palabra.
 
 ## Señales
 
@@ -507,6 +520,10 @@ Señales de calidad guardadas fuera de la conversación: Heimdall guarda sus hal
 ## Cambios en 1.17.0
 
 Nueva escena Saga (`nordic-pantheon:saga`): cada lunes revisa las señales guardadas y los `decisions.md` archivados y publica en un artifact privado los fallos que se repiten en 3 o más changes o planes, con evidencia, cambio propuesto y eval; no modifica el repo y los patrones aprobados los lleva Bifröst por plan mode. Ver "Saga". Sin cambios incompatibles.
+
+## Cambios en 1.18.0
+
+Nuevo especialista Ullr (`nordic-pantheon:ullr`): diagnostica una incidencia de producción con Sentry en solo lectura (sin notas, estado, asignación ni Seer) y con Hugin sobre el código del repo, y entrega causa probable con evidencia, confianza y archivos, tras lo cual Bifröst ofrece plan mode, o hipótesis ordenadas sin esa oferta. Corre en el hilo principal (`opus`, `medium`). Dos evals nuevas con Sentry simulado. Ver "Ullr: diagnóstico de una incidencia de producción". Sin cambios incompatibles.
 
 ## Pruebas
 
