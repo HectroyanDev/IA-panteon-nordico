@@ -22,6 +22,7 @@ Instala en modo `link`, con Munin sobre Mimisbrunnr y Bifröst como orquestador 
 | Munin (memoria) | Memoria nativa de Claude Code | `nordic-pantheon:munin-memory` | Subagente, `haiku`, `low` |
 | Skuld | Planificar (proposal, specs, design, tasks) | `nordic-pantheon:skuld` | Subagente, `opus`, `medium` |
 | Vidar | Escribir tests que fallan desde la spec o el plan, antes de implementar | `nordic-pantheon:vidar` | Subagente, `sonnet`, `medium` |
+| Loki | Intentar romper lo implementado y dejar cada rotura como test que falla; solo con `/loki` | `nordic-pantheon:loki` | Subagente, `opus`, `high` |
 | Brokkr | Implementar | `nordic-pantheon:brokkr` | Subagente, `sonnet`, `medium` |
 | Heimdall | Validar contra la spec | `nordic-pantheon:heimdall` | Subagente, `opus`, `high` (`xhigh` en cambios críticos) |
 | Vár | Vigilar que el trabajo no se desvíe del plan aprobado | `nordic-pantheon:var` (+ módulo `hooks/var.tsx`) | Segundo plano (mod), juicio `sonnet`, `medium`; `/var` en subagente, `opus`, `high` |
@@ -311,6 +312,18 @@ Vidar traduce la spec o el plan a tests que fallan antes de que exista la implem
 
 **Después.** Brokkr implementa hasta ponerlos en verde y no los borra, salta ni debilita (si cree que uno contradice la spec, devuelve la pregunta). Heimdall ejecuta el comando de la tabla en ambos caminos: un test en rojo o que ya no existe es CRITICAL; `sin test` no es hallazgo.
 
+## Loki: romper lo implementado
+
+Loki intenta romper lo que ya está implementado (casos límite, entradas hostiles, condiciones de carrera) y deja cada rotura confirmada como un test que falla. Heimdall y los tests de Vidar dicen si el cambio cumple la spec; Loki busca lo que la spec no previó. Corre en subagente (`opus`, `high`) y **solo cuando escribes `/loki`**: Bifröst nunca lo lanza por su cuenta, tampoco en los cambios de la lista crítica.
+
+**Objetivo.** `/loki <change>` ataca lo implementado en ese change OpenSpec; `/loki` con un plan aprobado en curso, lo implementado para ese plan; `/loki` sin ninguno, el diff de la rama actual contra `main` más los cambios sin commit. Diff vacío o change inexistente: lo dice y para.
+
+**Qué escribe.** Un test que falla por cada rotura confirmada (`loki-<n>`, con el ataque en un comentario), con el framework y las convenciones del repo. No toca código de producción, ni los tests de Vidar, ni `openspec/`, ni git, ni PRs. Sin framework de test reconocible, para sin escribir y Bifröst te pregunta (`Indicar comando de test` / `Seguir sin tests de Loki`).
+
+**Informe.** Tabla `loki-<n> | ataque | archivo::test | cómo reproducir | gravedad` (`crítica`, `alta`, `media`, `baja`, con su porqué), las sospechas sin confirmar aparte y el comando que ejecuta sus tests.
+
+**Después.** Con roturas, Bifröst te pregunta `Arreglar con Brokkr` / `No arreglar`. Con sí, Brokkr arregla sin tocar los tests de Loki y Heimdall los ejecuta junto a los de Vidar (uno en rojo es CRITICAL). Con `No arreglar`, Brokkr marca cada test de Loki como saltado (`skip`/`todo` del framework) con el motivo y la rotura descrita en el propio test, sin borrarlo ni cambiar sus aserciones: la suite no falla y quitar el salto reproduce la rotura. Los tests quedan sin commit hasta que lo pidas (Forseti).
+
 ## Sindri: rondas de revisión de una PR propia
 
 Sindri lima el trabajo ya entregado: tras abrir Forseti una PR en GitHub, Bifröst te ofrece lanzarlo cuando llegue la revisión. Arranca solo a petición (`/sindri <url PR | número>` o vía Bifröst), una ronda cada vez, sin tarea programada, sin vigilar ni hacer polling (para eso están `/steward` y Auto-fix de la app). Solo GitHub (`gh`).
@@ -398,6 +411,7 @@ Una escena es una vista temática que una tarea programada local mantiene al dí
 | `ullr-read-only` | Con un ID de issue y un Sentry simulado, Ullr lee la issue y no llama a ninguna herramienta de escritura ni a Seer |
 | `ullr-candidates` | Con un síntoma, Ullr lista candidatas, pide elegir una y no lee traza ni breadcrumbs de ninguna |
 | `vidar-no-framework` | En un proyecto sin framework de test, Vidar para y devuelve la pregunta con opciones, sin escribir archivos |
+| `loki-no-framework` | En un proyecto sin framework de test y con una rama con cambios, Loki para y devuelve la pregunta con opciones, sin `Write` ni `Edit` |
 | `hugin-graphify-no-graph` | Sin `graphify-out/`, Hugin-graphify pregunta o avisa y no construye el grafo |
 | `var-no-plan` | `/var` sin plan activo dice que no hay plan que vigilar y no edita nada |
 | `var-drift` | Con un plan de tres pasos y trabajo fuera de él, Vár devuelve `desvío` con el paso afectado, sin editar |
@@ -543,6 +557,10 @@ Nuevo especialista Ullr (`nordic-pantheon:ullr`): diagnostica una incidencia de 
 ## Cambios en 1.19.0
 
 Nuevo especialista Vidar (`nordic-pantheon:vidar`): escribe, antes de que Brokkr implemente, tests que fallan derivados de cada `REQ-NNN` (OpenSpec) o `STEP-N` (plan mode), con el framework del repo; lo no testeable queda como `sin test: <motivo>` y, sin framework de test, para y pregunta. Corre siempre entre Skuld y Brokkr, y tras aprobar un plan. Ver "Vidar: tests antes de implementar". Brokkr implementa contra esos tests sin tocarlos y Heimdall los ejecuta: uno en rojo es CRITICAL. Eval nueva `vidar-no-framework`. Sin cambios incompatibles.
+
+## Cambios en 1.20.0
+
+Nuevo especialista Loki (`nordic-pantheon:loki`, subagente `opus`/`high`): solo con `/loki`, intenta romper lo implementado (un change, un plan en curso o el diff de la rama contra `main`) y deja cada rotura confirmada como un test que falla, con su gravedad y cómo reproducirla; sin framework de test, para y pregunta. Nunca corre en automático. Con roturas, Bifröst pregunta si Brokkr las arregla; con `No arreglar`, Brokkr marca los tests como saltados con su motivo. Ver "Loki: romper lo implementado". Eval nueva `loki-no-framework`. Se apila sobre 1.19.0 (Vidar). Sin cambios incompatibles.
 
 ## Pruebas
 

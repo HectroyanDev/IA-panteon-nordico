@@ -8,7 +8,7 @@ Decidir dónde se ejecuta cada especialista del panteón y con qué modelo, sin 
 ### Requirement: REQ-001 Especialistas en subagente con modelo propio
 Como usuario del panteón quiero que cada especialista en subagente use el modelo y el esfuerzo justos para no pagar tokens que no mejoran el resultado.
 
-Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Vidar, Brokkr, Heimdall y Bragi SHALL ejecutarse en un subagente con el modelo y el esfuerzo del frontmatter de su `SKILL.md`, sin cambiar los de la sesión principal. La tabla del panteón de `bifrost/CLAUDE.md`, el `README.md` y esta spec MUST mostrar esos mismos valores. Con dos o más historias de una épica en curso, Vidar y Brokkr MUST correr vía `Agent`.
+Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Vidar, Loki, Brokkr, Heimdall y Bragi SHALL ejecutarse en un subagente con el modelo y el esfuerzo del frontmatter de su `SKILL.md`, sin cambiar los de la sesión principal. La tabla del panteón de `bifrost/CLAUDE.md`, el `README.md` y esta spec MUST mostrar esos mismos valores. Con dos o más historias de una épica en curso, Vidar y Brokkr MUST correr vía `Agent`.
 
 #### Scenario: Delegación de Bifröst
 - **WHEN** Bifröst delega una exploración en Hugin en una sesión con otro modelo
@@ -45,6 +45,10 @@ Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Vidar, Brokkr, Heimdall
 #### Scenario: Vidar en subagente
 - **WHEN** Bifröst carga a Vidar tras Skuld o tras aprobar un plan, o el humano escribe `/vidar`
 - **THEN** Vidar se ejecuta en un subagente con `sonnet` y esfuerzo `medium`, sin `AskUserQuestion`, y la sesión principal sigue con su modelo al terminar; con dos o más historias de una épica en curso, cada Vidar va con `Agent` (`general-purpose`, `sonnet`, `medium`) en el worktree de su historia
+
+#### Scenario: Loki en subagente
+- **WHEN** el humano escribe `/loki`
+- **THEN** Loki se ejecuta en un subagente con `opus` y esfuerzo `high`, sin `AskUserQuestion`, y la sesión principal sigue con su modelo al terminar; Bifröst nunca lo carga por su cuenta
 
 ### Requirement: REQ-002 Especialistas interactivos en el hilo principal
 Como usuario del panteón quiero que los especialistas que me preguntan corran en el hilo principal con el modelo y el esfuerzo justos para responderles sin pagar más razonamiento del que su trabajo necesita.
