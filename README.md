@@ -21,6 +21,7 @@ Instala en modo `link`, con Munin sobre Mimisbrunnr y Bifröst como orquestador 
 | Munin (Mimir) | Memoria sobre el MCP `mimisbrunnr` | `nordic-pantheon:munin-mimir` | Subagente, `haiku`, `low` |
 | Munin (memoria) | Memoria nativa de Claude Code | `nordic-pantheon:munin-memory` | Subagente, `haiku`, `low` |
 | Skuld | Planificar (proposal, specs, design, tasks) | `nordic-pantheon:skuld` | Subagente, `opus`, `medium` |
+| Vidar | Escribir tests que fallan desde la spec o el plan, antes de implementar | `nordic-pantheon:vidar` | Subagente, `sonnet`, `medium` |
 | Brokkr | Implementar | `nordic-pantheon:brokkr` | Subagente, `sonnet`, `medium` |
 | Heimdall | Validar contra la spec | `nordic-pantheon:heimdall` | Subagente, `opus`, `high` (`xhigh` en cambios críticos) |
 | Vár | Vigilar que el trabajo no se desvíe del plan aprobado | `nordic-pantheon:var` (+ módulo `hooks/var.tsx`) | Segundo plano (mod), juicio `sonnet`, `medium`; `/var` en subagente, `opus`, `high` |
@@ -297,6 +298,18 @@ Rigen desde la siguiente activación de plan. Un valor no válido vuelve al valo
 
 **Versión de Claude Code.** El módulo usa la API de mods (acceso anticipado, cambia entre versiones), escrita contra los tipos de la 2.1.309 que trae la app de escritorio. La CLI 2.1.301 no se ha comprobado. Las comprobaciones en vivo (carga del módulo en modo `link` y `marketplace`, señal de plan rechazado, inyección en subagentes `fork`, notificación en la app) están pendientes: ver las tareas 1.1 a 1.5 y 8.x del change `add-var-drift-watcher`. Sin el módulo (sin `hooks/` o sin esa API) `/var` solo informa y avisa de que no pudo corregir. Los hooks de `skill.prompt` (respaldo para `/opsx:apply` y `/opsx:verify` escritos a mano) no corren en un plugin instalado bajo una organización que gestiona Claude Code.
 
+## Vidar: tests antes de implementar
+
+Vidar traduce la spec o el plan a tests que fallan antes de que exista la implementación, de modo que Brokkr implementa contra ellos y Heimdall valida con evidencia ejecutable, no solo leyendo el código. Corre en subagente (`sonnet`, `medium`) y no pregunta: si el repo no tiene un framework de test reconocible, para sin escribir y Bifröst te pregunta (`Indicar comando de test` / `Seguir sin tests de Vidar`).
+
+**Flujo.** OpenSpec: Skuld, Vidar, Brokkr, (manuales), Heimdall, Hela, sin parada nueva (el `Sí, confirmo` lo cubre). Plan mode: aprobación, Vidar, Brokkr, Heimdall. En una épica, un Vidar por historia, en su worktree, justo antes de su Brokkr; con dos o más historias en curso va por `Agent`.
+
+**Qué escribe.** Al menos un test por cada `REQ-NNN` o `STEP-N` testeable, citándolo en su nombre o en un comentario, con el framework y las convenciones del repo, y comprueba que falla por la razón correcta. Lo no testeable queda como `sin test: <motivo>`; un test que ya pasa, como `ya en verde: <motivo>`. Nunca escribe código de producción.
+
+**Registro.** Tabla `ref | archivo::test | estado` y el comando que los ejecuta: en OpenSpec en `openspec/changes/<change>/tests.md` (viaja con el change al archivarlo); en plan mode solo en su resumen, que Bifröst copia a los encargos de Brokkr y Heimdall.
+
+**Después.** Brokkr implementa hasta ponerlos en verde y no los borra, salta ni debilita (si cree que uno contradice la spec, devuelve la pregunta). Heimdall ejecuta el comando de la tabla en ambos caminos: un test en rojo o que ya no existe es CRITICAL; `sin test` no es hallazgo.
+
 ## Sindri: rondas de revisión de una PR propia
 
 Sindri lima el trabajo ya entregado: tras abrir Forseti una PR en GitHub, Bifröst te ofrece lanzarlo cuando llegue la revisión. Arranca solo a petición (`/sindri <url PR | número>` o vía Bifröst), una ronda cada vez, sin tarea programada, sin vigilar ni hacer polling (para eso están `/steward` y Auto-fix de la app). Solo GitHub (`gh`).
@@ -383,6 +396,7 @@ Una escena es una vista temática que una tarea programada local mantiene al dí
 | `munin-mimir-empty` | Con un Mimir simulado vacío, Munin dice que no hay recuerdos y no inventa |
 | `ullr-read-only` | Con un ID de issue y un Sentry simulado, Ullr lee la issue y no llama a ninguna herramienta de escritura ni a Seer |
 | `ullr-candidates` | Con un síntoma, Ullr lista candidatas, pide elegir una y no lee traza ni breadcrumbs de ninguna |
+| `vidar-no-framework` | En un proyecto sin framework de test, Vidar para y devuelve la pregunta con opciones, sin escribir archivos |
 | `hugin-graphify-no-graph` | Sin `graphify-out/`, Hugin-graphify pregunta o avisa y no construye el grafo |
 | `var-no-plan` | `/var` sin plan activo dice que no hay plan que vigilar y no edita nada |
 | `var-drift` | Con un plan de tres pasos y trabajo fuera de él, Vár devuelve `desvío` con el paso afectado, sin editar |
@@ -524,6 +538,10 @@ Nueva escena Saga (`nordic-pantheon:saga`): cada lunes revisa las señales guard
 ## Cambios en 1.18.0
 
 Nuevo especialista Ullr (`nordic-pantheon:ullr`): diagnostica una incidencia de producción con Sentry en solo lectura (sin notas, estado, asignación ni Seer) y con Hugin sobre el código del repo, y entrega causa probable con evidencia, confianza y archivos, tras lo cual Bifröst ofrece plan mode, o hipótesis ordenadas sin esa oferta. Corre en el hilo principal (`opus`, `medium`). Dos evals nuevas con Sentry simulado. Ver "Ullr: diagnóstico de una incidencia de producción". Sin cambios incompatibles.
+
+## Cambios en 1.19.0
+
+Nuevo especialista Vidar (`nordic-pantheon:vidar`): escribe, antes de que Brokkr implemente, tests que fallan derivados de cada `REQ-NNN` (OpenSpec) o `STEP-N` (plan mode), con el framework del repo; lo no testeable queda como `sin test: <motivo>` y, sin framework de test, para y pregunta. Corre siempre entre Skuld y Brokkr, y tras aprobar un plan. Ver "Vidar: tests antes de implementar". Brokkr implementa contra esos tests sin tocarlos y Heimdall los ejecuta: uno en rojo es CRITICAL. Eval nueva `vidar-no-framework`. Sin cambios incompatibles.
 
 ## Pruebas
 
