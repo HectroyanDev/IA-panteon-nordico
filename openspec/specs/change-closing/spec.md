@@ -10,10 +10,10 @@ Como humano que aprueba historias quiero que validar y archivar ocurran solos cu
 
 #### Scenario: Validación tras implementar
 - **WHEN** Brokkr devuelve su resumen de un change OpenSpec sin preguntas pendientes
-- **THEN** Bifröst delega en Heimdall en el mismo turno, sin preguntar al humano, salvo la parada de pruebas manuales (REQ-002)
+- **THEN** Bifröst delega en Heimdall en el mismo turno, sin preguntar al humano, salvo la parada de pruebas manuales (REQ-002); el encargo lleva la ruta de `tests.md` de Vidar
 
 #### Scenario: Resultado limpio
-- **WHEN** Heimdall no informa de ningún CRITICAL ni WARNING y todas las casillas de `tasks.md` están marcadas o dispensadas
+- **WHEN** Heimdall no informa de ningún CRITICAL ni WARNING, los tests de Vidar están en verde y todas las casillas de `tasks.md` están marcadas o dispensadas
 - **THEN** Bifröst carga a Hela, que archiva sin `AskUserQuestion` e informa de la carpeta archivada y las specs sincronizadas, sin hacer commit
 
 #### Scenario: Avisos o tareas pendientes
@@ -21,7 +21,7 @@ Como humano que aprueba historias quiero que validar y archivar ocurran solos cu
 - **THEN** Hela pregunta con `AskUserQuestion` (`Archivar` / `Mantener abierto`) y solo archiva con `Archivar`
 
 #### Scenario: CRITICAL
-- **WHEN** Heimdall informa de algún CRITICAL
+- **WHEN** Heimdall informa de algún CRITICAL, incluido un test de Vidar en rojo
 - **THEN** Bifröst no carga a Hela, presenta los hallazgos y ofrece volver a delegar en Brokkr
 
 #### Scenario: Otro change debe archivarse antes

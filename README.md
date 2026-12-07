@@ -221,10 +221,11 @@ Flujo:
 1. Bifröst llama a `EnterPlanMode`; la app te pide permiso. Si lo rechazas, Bifröst para y no edita nada. Si la sesión no tiene la herramienta, Bifröst anuncia plan mode, dice que falta y sigue sin ofrecerte otro camino (OpenSpec solo si rechazas plan mode).
 2. Odín te pregunta lo que falte (si necesita datos del código, Bifröst los pide a Hugin) y escribe el plan con las secciones Requisitos, Enfoque, Pasos (cada uno con su comprobación) y Verificación.
 3. Bifröst presenta el plan con `ExitPlanMode`. Tu aprobación es el sí explícito, sustituye al `Sí, confirmo` de Odín y sin ella no se implementa. Si rechazas o pides cambios, sigues en plan mode y Odín ajusta el plan.
-4. Brokkr implementa los pasos desde el plan aprobado (sin `tasks.md` ni `/opsx:apply`, y sin tocar el archivo de plan).
-5. Heimdall valida contra los pasos y la Verificación del plan, con severidades CRITICAL, WARNING y SUGGESTION. Si el plan declara `## Frontend`, captura además cada pantalla en escritorio y móvil y Bifröst te las envía en la entrega con `SendUserFile`. Con todo en verde se ofrece Forseti o Munin, nunca Hela.
+4. Vidar escribe, tras la aprobación y antes de Brokkr, un test que falla por cada `STEP-N` testeable (ver "Vidar: tests antes de implementar"; sin archivos bajo `openspec/`).
+5. Brokkr implementa los pasos desde el plan aprobado, contra la tabla de tests de Vidar (sin `tasks.md` ni `/opsx:apply`, y sin tocar el archivo de plan ni esos tests).
+6. Heimdall valida contra los pasos y la Verificación del plan, con severidades CRITICAL, WARNING y SUGGESTION. Si el plan declara `## Frontend`, captura además cada pantalla en escritorio y móvil y Bifröst te las envía en la entrega con `SendUserFile`. Con todo en verde se ofrece Forseti o Munin, nunca Hela.
 
-Sin `EnterPlanMode` (por ejemplo en el sandbox de evals), Odín escribe el plan en el chat con el mismo formato y para; tu sí explícito al plan ("apruebo el plan"; "ok" o "como veas" no cuentan) hace de aprobación y Bifröst delega en Brokkr y Heimdall con el plan copiado y la ruta "ninguna (plan en el chat)". Sin archivo de plan, Vár no vigila y Bifröst te lo dice en la entrega.
+Sin `EnterPlanMode` (por ejemplo en el sandbox de evals), Odín escribe el plan en el chat con el mismo formato y para; tu sí explícito al plan ("apruebo el plan"; "ok" o "como veas" no cuentan) hace de aprobación y Bifröst delega en Vidar, Brokkr y Heimdall con el plan copiado y la ruta "ninguna (plan en el chat)". Sin archivo de plan, Vár no vigila y Bifröst te lo dice en la entrega.
 
 Sin artefactos OpenSpec: este camino no crea ni modifica nada bajo `openspec/` ni usa a Skuld ni a Hela.
 
@@ -234,7 +235,7 @@ Tras aprobar, la app puede proponer una sesión paralela por cada paso independi
 
 ## Cierre encadenado (camino OpenSpec)
 
-Tras tu `Sí, confirmo` a las historias, Bifröst encadena Skuld, Brokkr y Heimdall sin preguntar. Heimdall termina su informe con `Veredicto: limpio | avisos | crítico`. Si Brokkr deja tareas `(manual)` abiertas (las que solo puedes hacer tú en la app), Bifröst te las presenta con sus pasos, para y espera a que las des por `Hechas` o las `Dispensar`; una dispensa se anota en `decisions.md` y la casilla queda `(dispensada: DEC-NNN)`. Heimdall da CRITICAL ante cualquier casilla abierta de `tasks.md`. Con `limpio` (cero CRITICAL y cero WARNING), Hela archiva sin preguntar e informa. Con `avisos`, Hela te pregunta `Archivar` o `Mantener abierto`. Con `crítico`, Bifröst te presenta los hallazgos y ofrece volver a Brokkr. Si `proposal.md`, `design.md` o `decisions.md` dicen `Orden de archivo: X antes que este change` y X sigue abierto, Hela no archiva y avisa. El commit sigue necesitando tu permiso.
+Tras tu `Sí, confirmo` a las historias, Bifröst encadena Skuld, Vidar, Brokkr y Heimdall sin preguntar. Heimdall termina su informe con `Veredicto: limpio | avisos | crítico`. Si Brokkr deja tareas `(manual)` abiertas (las que solo puedes hacer tú en la app), Bifröst te las presenta con sus pasos, para y espera a que las des por `Hechas` o las `Dispensar`; una dispensa se anota en `decisions.md` y la casilla queda `(dispensada: DEC-NNN)`. Heimdall da CRITICAL ante cualquier casilla abierta de `tasks.md`. Con `limpio` (cero CRITICAL y cero WARNING), Hela archiva sin preguntar e informa. Con `avisos`, Hela te pregunta `Archivar` o `Mantener abierto`. Con `crítico`, Bifröst te presenta los hallazgos y ofrece volver a Brokkr. Si `proposal.md`, `design.md` o `decisions.md` dicen `Orden de archivo: X antes que este change` y X sigue abierto, Hela no archiva y avisa. El commit sigue necesitando tu permiso.
 
 ## Épicas: historias en paralelo (camino OpenSpec)
 

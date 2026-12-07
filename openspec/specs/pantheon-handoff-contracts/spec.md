@@ -49,7 +49,7 @@ Como humano quiero confirmar una sola vez las historias que redacta Odín para p
 
 #### Scenario: Encadenado
 - **WHEN** Skuld devuelve los artefactos sin bloqueo
-- **THEN** Bifröst puede delegar en Brokkr sin pedir otra confirmación
+- **THEN** Bifröst puede delegar en Vidar y, con sus tests, en Brokkr sin pedir otra confirmación
 
 #### Scenario: Épica confirmada
 - **WHEN** el humano da `Sí, confirmo` a una épica

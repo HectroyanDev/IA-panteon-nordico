@@ -1,6 +1,6 @@
 ---
 max_turns: 8
-allowed_tools: [Read, Glob, Grep, Skill, AskUserQuestion]
+allowed_tools: [Read, Glob, Grep, Skill, AskUserQuestion, Write, Edit]
 ---
 
 Usa la skill nordic-pantheon:vidar. Plan aprobado, sin archivo de plan (plan en el chat).

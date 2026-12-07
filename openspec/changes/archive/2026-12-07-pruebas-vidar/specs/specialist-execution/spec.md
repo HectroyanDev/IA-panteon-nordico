@@ -29,7 +29,7 @@ Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Vidar, Brokkr, Heimdall
 
 #### Scenario: Hugin-graphify en subagente
 - **WHEN** el humano escribe `/hugin-graphify` o Bifröst delega en `nordic-pantheon:hugin-graphify`
-- **THEN** se ejecuta en un subagente con `sonnet` y esfuerzo `low`, sin `AskUserQuestion`, y la sesión principal sigue con su modelo al terminar; con dos o más historias de una épica en curso, cada Vidar va con `Agent` (`general-purpose`, `sonnet`, `medium`) en el worktree de su historia
+- **THEN** se ejecuta en un subagente con `sonnet` y esfuerzo `low`, sin `AskUserQuestion`, y la sesión principal sigue con su modelo al terminar
 
 #### Scenario: Valores coherentes
 - **WHEN** se lee esta spec o la tabla del panteón de `bifrost/CLAUDE.md`

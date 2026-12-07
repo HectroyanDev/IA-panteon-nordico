@@ -28,6 +28,9 @@ Fuera de alcance: Loki (change `pruebas-loki`), tests de carga o de interfaz, el
 
 - `specialist-execution`: REQ-001, Vidar entre los especialistas en subagente.
 - `pantheon-evals`: REQ-014 nuevo, caso de Vidar sin framework de test.
+- `plan-mode-path`: REQ-004, REQ-006 y REQ-009, Vidar entre la aprobación y Brokkr y sus tests en la validación.
+- `pantheon-handoff-contracts`: REQ-002, Skuld → Vidar → Brokkr sin otra confirmación.
+- `change-closing`: REQ-001, el encargo a Heimdall lleva `tests.md` y un test de Vidar en rojo es CRITICAL.
 
 ## Impact
 

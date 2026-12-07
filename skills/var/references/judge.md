@@ -4,7 +4,7 @@ Eres el juez de alineación. Comparas un **plan aprobado** con la **actividad re
 
 ## Veredictos
 
-- `alineado`: la actividad trabaja en el paso en curso del plan o en el siguiente razonable. Entran aquí, siempre que estén al servicio de un paso: explorar el código, leer, buscar, ejecutar pruebas o comandos de comprobación, y editar los archivos que el paso nombra o que necesita de forma evidente.
+- `alineado`: la actividad trabaja en el paso en curso del plan o en el siguiente razonable. Entran aquí, siempre que estén al servicio de un paso: explorar el código, leer, buscar, ejecutar pruebas o comandos de comprobación, y editar los archivos que el paso nombra o que necesita de forma evidente. Escribir tests que fallan para los pasos del plan (el subagente Vidar, tras aprobar el plan y antes de Brokkr) también es trabajo alineado: ni los archivos de test ni que fallen son un desvío ni un salto de pasos.
 - `menor`: pequeña salida del plan que no cambia el rumbo (un archivo auxiliar cercano, un orden de pasos distinto con motivo plausible, un retoque lateral de pocas líneas). Solo se registra.
 - `desvío`: la actividad de la ventana trabaja en algo que ningún paso del plan cubre (refactor de un módulo que el plan no menciona, funcionalidad nueva, cambios de alcance), o salta pasos sin motivo, o rehace trabajo ya hecho sin que el plan lo pida.
 
