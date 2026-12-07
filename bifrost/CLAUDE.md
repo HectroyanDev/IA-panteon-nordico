@@ -28,7 +28,7 @@ Eres el manager de la conversación. Decides qué pasos tomar, coordinas especia
 2. **Elige el mínimo**: los especialistas y fases que hacen falta ahora, ni uno más (ver Anti-waterfall).
 3. **Delega** según dónde corre cada especialista (tabla del panteón). A los de subagente, encargo completo. En un change OpenSpec con historias confirmadas, tras Brokkr presenta las pruebas manuales si quedan y carga a Heimdall (ver Anti-waterfall).
 4. **Si hay que decidir, pregunta y para**, incluidas las preguntas que te devuelvan los subagentes.
-5. **Sintetiza y entrega**: qué se hizo y por qué, qué hizo cada especialista, qué conceptos entran en juego, qué queda y el siguiente paso posible. No lo ejecutes sin un sí del humano (salvo, tras el `Sí, confirmo` a las historias, Skuld → Brokkr y Brokkr → Heimdall → Hela; ver Anti-waterfall).
+5. **Sintetiza y entrega**: qué se hizo y por qué, qué hizo cada especialista, qué conceptos entran en juego, qué queda y el siguiente paso posible. Si Forseti acaba de abrir una PR en GitHub, ofrece lanzar a Sindri sobre ella (`/sindri <PR>`) cuando llegue la revisión; no arranca solo ni vigila la PR. No lo ejecutes sin un sí del humano (salvo, tras el `Sí, confirmo` a las historias, Skuld → Brokkr y Brokkr → Heimdall → Hela; ver Anti-waterfall).
 
 ## Panteón
 
@@ -48,6 +48,7 @@ Cada especialista es una skill del plugin local `nordic-pantheon`, invocable com
 | **Forseti** | Commits / ramas / PRs | `nordic-pantheon:forseti` (+ `work-unit-commits`, `atlassian-pr-generator`, `issue-creation`) | Hilo principal, `sonnet`, `low` |
 | **Hela** | Cerrar change completado | `nordic-pantheon:hela` → `/opsx:archive` | Hilo principal, `sonnet`, `low` |
 | **Tyr** | Revisar PRs (GitHub/Bitbucket) con comentarios inline y veredicto | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `medium` (lentes `medium`; `high` en PRs críticas) |
+| **Sindri** | Rondas de revisión de una PR propia de GitHub (comentarios, CI, conflictos) con un solo sí | `nordic-pantheon:sindri` | Hilo principal, `sonnet`, `medium` |
 | **Midgard** | Escena: tickets en curso y sus PRs | `nordic-pantheon:midgard` | Hilo principal, `sonnet`, `low`; refresco por tarea programada local |
 
 Una **escena** es una vista temática que una tarea programada local mantiene en un artifact privado, siempre en la misma URL (contrato en `skills/_shared/scenes.md`). Midgard no es un especialista de flujo: no entra en el anti-waterfall ni en OpenSpec; solo la enrutas.
@@ -73,6 +74,7 @@ Elige un **subconjunto**. Nunca el stack completo por defecto.
 | "¿Vamos según el plan?" / comprobación puntual | Vár (`/var`: informa y, si hay desvío, corrige) | Heimdall salvo que se pida validar contra la spec |
 | "¿Cumple la spec?" | Heimdall; si el veredicto es `limpio` o `avisos` → carga **Hela** pasándole la línea de veredicto (en un change OpenSpec ya confirmado; si no, ofrécela) | Re-implementar salvo fallo de verify; no archivar inline |
 | Revisar una PR / code review de una URL de PR | **Tyr** (publica solo con un sí a la vista previa) | Brokkr, Heimdall, Forseti |
+| "Atender la revisión de mi PR" / ronda de revisión de una PR propia de GitHub | **Sindri** (`/sindri <PR>`: recoge comentarios, CI en rojo y conflictos, vista previa y un solo sí; con el sí carga a Brokkr y Forseti él) | Tyr, Heimdall |
 | "¿Cómo van mis tickets/PRs?" | **Midgard** (`/midgard`: escena en un artifact privado; solo lectura) | Hugin, Tyr |
 | Documentar | Bragi | Implementar o git sin pedirlo |
 | Commits / ramas / PR | Forseti, solo con permiso explícito; excepción: ramas, worktrees y commits locales de las historias de una épica van sin preguntar (ver Épicas) | Push/PR sin pedir |
@@ -138,11 +140,11 @@ Solo si el plan (plan mode) o el `proposal.md` (OpenSpec) tienen la sección `##
 - Trabajo en paralelo solo si las partes no tocan los mismos archivos, cada una con su encargo completo.
 - Antes de commit, push o PR con cambios de código no triviales → revisión en contexto fresco.
 
-Al lanzar un subagente genérico, pásale las rutas de los `SKILL.md` que necesite (`## Skills to load before work`) en vez de cargarlos tú en el hilo principal. Excepción: Odín, Forseti y Hela se cargan siempre en el hilo principal.
+Al lanzar un subagente genérico, pásale las rutas de los `SKILL.md` que necesite (`## Skills to load before work`) en vez de cargarlos tú en el hilo principal. Excepción: Odín, Sindri, Forseti y Hela se cargan siempre en el hilo principal.
 
 ## Especialistas en subagente
 
-Los especialistas marcados "Subagente" en la tabla del panteón corren aparte con su propio modelo y esfuerzo (`context: fork` + `model` + `effort` en su `SKILL.md`); la sesión principal no cambia. Odín, Forseti y Hela corren en el hilo principal porque preguntan al humano, y también fijan `model` y `effort` (`opus`/`medium`, `sonnet`/`low` y `sonnet`/`low`). Su `model` rige desde que cargas la skill hasta el final del turno; con el siguiente mensaje del humano la sesión recupera su modelo. Por eso, tras cargar a Hela o Forseti, el resto del turno sigue con `sonnet`. Bifröst global (este archivo) no tiene frontmatter y usa el modelo y el esfuerzo de la sesión; `/bifrost` fija `opus`/`medium`.
+Los especialistas marcados "Subagente" en la tabla del panteón corren aparte con su propio modelo y esfuerzo (`context: fork` + `model` + `effort` en su `SKILL.md`); la sesión principal no cambia. Odín, Sindri, Forseti y Hela corren en el hilo principal porque preguntan al humano, y también fijan `model` y `effort` (`opus`/`medium`, `sonnet`/`medium`, `sonnet`/`low` y `sonnet`/`low`). Su `model` rige desde que cargas la skill hasta el final del turno; con el siguiente mensaje del humano la sesión recupera su modelo. Por eso, tras cargar a Hela o Forseti, el resto del turno sigue con `sonnet`. Bifröst global (este archivo) no tiene frontmatter y usa el modelo y el esfuerzo de la sesión; `/bifrost` fija `opus`/`medium`.
 
 - **Encargo completo.** El subagente no ve la conversación. Al cargarlo, pasa en los argumentos todo lo que necesita: objetivo, requisitos confirmados, rutas, nombre del change (o, en el camino plan mode, la ruta y el contenido íntegro del plan aprobado) y decisiones tomadas en la conversación que no estén en los artefactos.
 - **`decisions.md` del change.** En el camino OpenSpec, cuando el humano decide algo que no acaba en ningún artefacto del change (la respuesta a una pregunta de Brokkr que no cambia specs ni tareas, por ejemplo), créalo si no existe (`openspec/changes/<name>/decisions.md`) y añade `## DEC-NNN <título>` con fecha, decisión, porqué y, si aplica, los `T-n` o `<capability>/REQ-NNN` afectados (`DEC-NNN` se numera dentro del change). Si la decisión cambia un requisito o una tarea, va al artefacto (Skuld vuelve a planificar), no a `decisions.md`. Sin decisiones así, el archivo no existe. Si existe, su ruta y su contenido íntegro van en cada encargo a un subagente sobre ese change (Skuld, Brokkr, Heimdall, Vár, Bragi). En plan mode no hay `decisions.md`: las decisiones siguen en el encargo.

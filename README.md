@@ -28,11 +28,12 @@ Instala en modo `link`, con Munin sobre Mimisbrunnr y Bifröst como orquestador 
 | Forseti | Commits, ramas, PRs | `nordic-pantheon:forseti` | Hilo principal, `sonnet`, `low` |
 | Hela | Cerrar un change completado | `nordic-pantheon:hela` | Hilo principal, `sonnet`, `low` |
 | Tyr | Revisar PRs de GitHub y Bitbucket con comentarios inline; `--auto` publica sin vista previa y `nightly` revisa en lote las PRs pendientes con informe a Slack (con filtro previo `gate.mjs` y `--only`/`--quiet-empty`) | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `medium` (lentes `medium`; `high` en PRs críticas) |
+| Sindri | Prepara y aplica con un solo sí cada ronda de revisión de una PR propia de GitHub (comentarios, CI en rojo, conflictos, changes requested) | `nordic-pantheon:sindri` | Hilo principal, `sonnet`, `medium` |
 | Midgard | Escena: tus tickets de Jira en curso y sus PRs, en un artifact privado siempre en la misma URL | `nordic-pantheon:midgard` | Hilo principal, `sonnet`, `low`; refresco por tarea programada local |
 
 Bifröst delega la exploración en `hugin` o `hugin-graphify` según `HUGIN_BACKEND` (ver "Cambiar el backend de Hugin").
 
-Odín, Forseti y Hela corren en el hilo principal porque preguntan al humano o piden permiso. Los especialistas en subagente no preguntan: devuelven sus preguntas a Bifröst, que las hace y vuelve a delegar.
+Odín, Sindri, Forseti y Hela corren en el hilo principal porque preguntan al humano o piden permiso. Los especialistas en subagente no preguntan: devuelven sus preguntas a Bifröst, que las hace y vuelve a delegar.
 
 ## Requisitos
 
@@ -204,7 +205,7 @@ effort: medium
 ---
 ```
 
-En modo `link` el cambio vale en la siguiente sesión; en modo `marketplace`, tras `./install.sh update`. `effort` admite `low`, `medium`, `high`, `xhigh` y `max`. Odín, Forseti y Hela corren en el hilo principal y también fijan ambos: su `model` rige hasta el final del turno y la sesión recupera el suyo con el siguiente mensaje del humano (tras Hela o Forseti, el resto del turno sigue con `sonnet`). Que el `effort` de una skill del hilo principal se arrastre más allá de la skill no está verificado: se asume que rige al menos mientras está activa. Bifröst global usa el modelo y el esfuerzo de la sesión; `/bifrost` fija `opus` y `medium`.
+En modo `link` el cambio vale en la siguiente sesión; en modo `marketplace`, tras `./install.sh update`. `effort` admite `low`, `medium`, `high`, `xhigh` y `max`. Odín, Sindri, Forseti y Hela corren en el hilo principal y también fijan ambos: su `model` rige hasta el final del turno y la sesión recupera el suyo con el siguiente mensaje del humano (tras Hela o Forseti, el resto del turno sigue con `sonnet`). Que el `effort` de una skill del hilo principal se arrastre más allá de la skill no está verificado: se asume que rige al menos mientras está activa. Bifröst global usa el modelo y el esfuerzo de la sesión; `/bifrost` fija `opus` y `medium`.
 
 **Escalada en cambios críticos.** Si un change, plan o PR toca autenticación o permisos, pagos o dinero, multi-tenant, migraciones de datos o criptografía, Bifröst te pregunta antes de cargar a Heimdall si subirlo a `xhigh` (con un sí, o si marcas el cambio como crítico, se lanza como subagente `opus`/`xhigh`). En una PR así, Tyr te pregunta si subir sus tres lentes a `high` (salvo `--auto`); `--critical` lo aplica sin preguntar.
 
@@ -293,6 +294,17 @@ Rigen desde la siguiente activación de plan. Un valor no válido vuelve al valo
 **Panel y notificación.** Al activarse un plan con `VAR_ENABLED=on` se abre el panel lateral de Vár (plan, contadores `n/VAR_TOOL_CALLS llamadas · m/VAR_MINUTES min`, último juicio y registro con cada desvío y su corrección destacados, con su origen `auto` o `/var` y su `ref`). `/var-panel` lo abre a mano, también con `off`. Si la superficie no coloca paneles queda un resumen en la línea de estado. Cada `desvío` y cada desvío persistente genera una notificación del sistema (`$.ui.notify`; si la app no la envía, `notify-send` en Linux u `osascript` en macOS). El registro es solo de la sesión: no se guarda entre sesiones ni en Munin.
 
 **Versión de Claude Code.** El módulo usa la API de mods (acceso anticipado, cambia entre versiones), escrita contra los tipos de la 2.1.309 que trae la app de escritorio. La CLI 2.1.301 no se ha comprobado. Las comprobaciones en vivo (carga del módulo en modo `link` y `marketplace`, señal de plan rechazado, inyección en subagentes `fork`, notificación en la app) están pendientes: ver las tareas 1.1 a 1.5 y 8.x del change `add-var-drift-watcher`. Sin el módulo (sin `hooks/` o sin esa API) `/var` solo informa y avisa de que no pudo corregir. Los hooks de `skill.prompt` (respaldo para `/opsx:apply` y `/opsx:verify` escritos a mano) no corren en un plugin instalado bajo una organización que gestiona Claude Code.
+
+## Sindri: rondas de revisión de una PR propia
+
+Sindri lima el trabajo ya entregado: tras abrir Forseti una PR en GitHub, Bifröst te ofrece lanzarlo cuando llegue la revisión. Arranca solo a petición (`/sindri <url PR | número>` o vía Bifröst), una ronda cada vez, sin tarea programada, sin vigilar ni hacer polling (para eso están `/steward` y Auto-fix de la app). Solo GitHub (`gh`).
+
+1. **Recoge** con `skills/sindri/scripts/collect.mjs` (solo lectura): hilos sin resolver (inline y generales), checks en rojo con las últimas líneas de su log, conflictos con la base y revisiones "changes requested" vigentes. Si la PR es ajena o está fusionada o cerrada (`MERGED`, `CLOSED`), para antes de la vista previa y no publica nada (la ajena es de Tyr).
+2. **Clasifica** cada punto como arreglo, respuesta o discusión. Lo que pide algo fuera del alcance (el change OpenSpec asociado, el plan del encargo o, sin ninguno, el diff y la descripción) se devuelve a ti.
+3. **Vista previa**: arreglos para Brokkr, borradores de respuesta con su razonamiento, commit y push previstos. Nada cambia ni se publica sin tu sí.
+4. **Con el sí**, en este orden y sin volver a preguntar: `gh pr checkout` si la vista previa lo incluía; Forseti trae la base (`git fetch origin <base>` y `git merge origin/<base>`, nunca rebase) si hay conflictos; Brokkr arregla y resuelve los conflictos; Forseti hace commit y push; y Sindri responde en cada hilo citando el commit y lo resuelve (un hilo de discusión se queda abierto). No hay validación local aparte: valida el CI de GitHub.
+
+Nunca fusiona la PR, nunca vuelve a pedir revisión, no toca PRs ajenas (son de Tyr) ni implementa cambios de alcance. Se detiene si el checkout tiene cambios sin commit. No tiene eval en `evals/` (`claude plugin eval` solo simula servidores MCP y Sindri usa `gh` por `Bash`): sus garantías deterministas van en `tests/sindri/collect.test.mjs`.
 
 ## Escenas
 
@@ -450,6 +462,10 @@ Tyr gana un filtro previo (gate) y una pasada diurna. `skills/tyr/scripts/gate.m
 
 Capturas de las pantallas cambiadas en la entrega. El plan de Odín (plan mode) y el `proposal.md` de Skuld (OpenSpec) pueden llevar una sección opcional `## Frontend` con las pantallas, cómo llegar a cada una y cómo arrancar la app. Con ella, Heimdall arranca la app al validar y captura cada pantalla después de implementar, en escritorio (1440x900) y móvil (390x844), con Chrome sin cabeza; guarda los PNG en el scratchpad (`Capturas en:` del encargo de Bifröst), que es lo único que escribe, y su informe las lista por pantalla y tamaño. Bifröst las envía con `SendUserFile`, cada una con una línea sobre qué enseña; nada se guarda en el repo. Si la app no arranca o no se llega a una pantalla, Bifröst te pregunta (`Indicar comando o URL` / `Dispensar capturas`); una dispensa se anota en `decisions.md` en OpenSpec y la entrega lo dice. Solo se captura el después. Sin `## Frontend`, el flujo no cambia. Sin cambios incompatibles ni evals nuevos.
 
+## Cambios en 1.15.0
+
+Nuevo especialista Sindri (`nordic-pantheon:sindri`): prepara y aplica con un solo sí cada ronda de revisión de una PR propia de GitHub (hilos sin resolver, checks en rojo, conflictos, changes requested), con vista previa y sin fusionar ni pedir nueva revisión. Bifröst lo ofrece tras abrir Forseti una PR. Brokkr acepta el encargo "Ronda de Sindri" y Forseti trata el sí de la ronda como permiso explícito para commit y push (y `git merge origin/<base>`, nunca rebase). Ver "Sindri: rondas de revisión de una PR propia". Sin cambios incompatibles.
+
 ## Pruebas
 
 ```bash
@@ -458,6 +474,7 @@ bash tests/evals_test.sh
 bash tests/protocol_test.sh
 node --test tests/midgard/*.test.mjs
 node --test tests/tyr/*.test.mjs
+node --test tests/sindri/*.test.mjs
 claude plugin validate .
 claude plugin test .
 tsc -p .
@@ -470,6 +487,8 @@ tsc -p .
 `install_test.sh` ejecuta el instalador con `HOME` temporal y `claude`, `uv`, `pipx`, `graphify`, `git` y `go` falsos, con un `PATH` sin los reales; no toca tu instalación.
 
 `node --test tests/midgard/*.test.mjs` prueba las escenas (librería compartida, reglas, construcción de la página y recogida de GitHub con un `gh` falso en `tests/fixtures/midgard-gh-bin/`) sin red. Node 22 no recorre directorios: usa el patrón de archivos y no `tests/midgard/`.
+
+`node --test tests/sindri/*.test.mjs` prueba la recogida de Sindri (hilos resueltos fuera, check en rojo con su log, conflicto, `CHANGES_REQUESTED`, PR ajena, PR fusionada o cerrada y solo lecturas) con un `gh` falso, sin red.
 
 `node --test tests/tyr/*.test.mjs` prueba la clasificación de `nightly`, la recogida de GitHub (incluido `--only`) y el gate (`gate.mjs`: caché, `needHead`, `--commit`, poda, fallo abierto, permisos 0600) con un `gh` falso, sin red.
 
