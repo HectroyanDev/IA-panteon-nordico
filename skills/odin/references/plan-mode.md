@@ -49,6 +49,10 @@ Do not implement, run `/opsx:*`, or write code. Writing the plan file is the onl
 ## Enfoque
 <what is touched and why; facts from Hugin cited with file paths; open gaps marked as unknown>
 
+## Frontend   <!-- optional: only if the change touches screens -->
+- Arranque: <comando> en <URL base>   (o "desconocido")
+- <pantalla>: <URL o ruta> — <cómo llegar: estado, datos, usuario de prueba>
+
 ## Pasos
 - [ ] STEP-1 <step> — se comprueba con <command or observation>
 - [ ] STEP-2 <step> — se comprueba con <command or observation>
@@ -59,7 +63,8 @@ Do not implement, run `/opsx:*`, or write code. Writing the plan file is the onl
 
 Rules for the template:
 
-- Keep the four section names exactly (`Requisitos`, `Enfoque`, `Pasos`, `Verificación`): Brokkr and Heimdall look for them.
+- `## Frontend` is optional and goes after `Enfoque`, only when the change touches screens. It lists the screens Heimdall must capture and how to reach each one, and how to start the app if known (`desconocido` if not). If the change touches frontend and you do not know the screens, ask with `AskUserQuestion` before writing. Without frontend, the section does not appear and the flow does not change.
+- Keep the four mandatory section names exactly (`Requisitos`, `Enfoque`, `Pasos`, `Verificación`): Brokkr and Heimdall look for them.
 - Number the steps `STEP-1`, `STEP-2`… consecutively, no gaps. Brokkr reports done and pending steps by `STEP-N`, Heimdall validates one entry per `STEP-N`, and Vár uses it as `ref`. Plan mode still writes no JSON file and nothing under `openspec/`.
 - Steps are an ordered, dependent sequence unless one is really independent; write them small enough for one Brokkr pass.
 - `Verificación` lists only checks that can run without the human (tests, `grep`, diffs, commands). If a check needs the human, say so there.

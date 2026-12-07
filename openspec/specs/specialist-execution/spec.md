@@ -45,7 +45,7 @@ Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Brokkr, Heimdall y Brag
 ### Requirement: REQ-002 Especialistas interactivos en el hilo principal
 Como usuario del panteón quiero que los especialistas que me preguntan corran en el hilo principal con el modelo y el esfuerzo justos para responderles sin pagar más razonamiento del que su trabajo necesita.
 
-Odín, Tyr, Forseti, Hela y Midgard SHALL correr en el hilo principal con el modelo y el esfuerzo de su skill y MUST poder usar `AskUserQuestion`. Ese modelo MUST regir hasta el final del turno; el siguiente mensaje del humano vuelve al de la sesión, sin tocar la configuración.
+Odín, Tyr, Sindri, Forseti, Hela y Midgard SHALL correr en el hilo principal con el modelo y el esfuerzo de su skill y MUST poder usar `AskUserQuestion`. Ese modelo MUST regir hasta el final del turno; el siguiente mensaje del humano vuelve al de la sesión, sin tocar la configuración.
 
 #### Scenario: Odín pregunta
 - **WHEN** Bifröst carga a Odín con requisitos incompletos en una sesión con `sonnet`
@@ -66,6 +66,10 @@ Odín, Tyr, Forseti, Hela y Midgard SHALL correr en el hilo principal con el mod
 #### Scenario: Tyr en el hilo principal
 - **WHEN** Bifröst carga a Tyr para revisar una PR que no toca la lista crítica de REQ-006
 - **THEN** Tyr corre en el hilo principal con `opus` y esfuerzo `medium` y puede preguntar con `AskUserQuestion`
+
+#### Scenario: Sindri en el hilo principal
+- **WHEN** el humano escribe `/sindri <PR>` o Bifröst carga a Sindri
+- **THEN** Sindri corre en el hilo principal con `sonnet` y esfuerzo `medium` y pregunta el sí a la ronda con `AskUserQuestion`
 
 ### Requirement: REQ-003 Preguntas a través de Bifröst
 Un especialista en subagente SHALL no preguntar al humano directamente. Si le falta un dato bloqueante, MUST terminar y devolver a Bifröst las preguntas con opciones concretas; Bifröst MUST hacerlas con `AskUserQuestion` y volver a delegar con las respuestas.
