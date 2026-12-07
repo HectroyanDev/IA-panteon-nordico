@@ -30,6 +30,7 @@ Instala en modo `link`, con Munin sobre Mimisbrunnr y Bifröst como orquestador 
 | Tyr | Revisar PRs de GitHub y Bitbucket con comentarios inline; `--auto` publica sin vista previa y `nightly` revisa en lote las PRs pendientes con informe a Slack (con filtro previo `gate.mjs` y `--only`/`--quiet-empty`) | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `medium` (lentes `medium`; `high` en PRs críticas) |
 | Sindri | Prepara y aplica con un solo sí cada ronda de revisión de una PR propia de GitHub (comentarios, CI en rojo, conflictos, changes requested) | `nordic-pantheon:sindri` | Hilo principal, `sonnet`, `medium` |
 | Midgard | Escena: tus tickets de Jira en curso y sus PRs, en un artifact privado siempre en la misma URL | `nordic-pantheon:midgard` | Hilo principal, `sonnet`, `low`; refresco por tarea programada local |
+| Saga | Escena: retrospectiva semanal de las señales del panteón (patrones de fallo con evidencia, cambio propuesto y eval), en un artifact privado | `nordic-pantheon:saga` | Hilo principal, `sonnet`, `medium`; tarea programada semanal (lunes 09:00) |
 
 Bifröst delega la exploración en `hugin` o `hugin-graphify` según `HUGIN_BACKEND` (ver "Cambiar el backend de Hugin").
 
@@ -308,11 +309,11 @@ Nunca fusiona la PR, nunca vuelve a pedir revisión, no toca PRs ajenas (son de 
 
 ## Escenas
 
-Una escena es una vista temática que una tarea programada local mantiene al día en un artifact privado, siempre en la misma URL. La primera es Midgard. El contrato común está en `skills/_shared/scenes.md` y la librería compartida en `skills/_shared/scenes/scene.mjs`.
+Una escena es una vista temática que una tarea programada local mantiene al día en un artifact privado, siempre en la misma URL. Hay dos: Midgard y Saga. El contrato común está en `skills/_shared/scenes.md` y la librería compartida en `skills/_shared/scenes/scene.mjs`.
 
 - **Estado.** `${XDG_STATE_HOME:-$HOME/.local/state}/nordic-pantheon/scenes/<escena>/`: `scene.json` (URL, tarea, horario, datos del sitio), `sources/`, `last-good/` (últimos datos válidos de cada fuente), `snapshot.json`, `index.html` y `last-run.json`. Está fuera del repo y de la config del panteón, así que `./install.sh install` y `update` no lo tocan.
 - **Refresco.** Tarea programada local de la app de escritorio, en tu máquina y con tus conectores. Solo corre con la app abierta; si estaba cerrada a la hora prevista, se ejecuta al abrirla. Las ejecuciones programadas no preguntan: si la tarea se pausa pidiendo permisos, usa el modo `auto` de Claude Code o pulsa "Run now" una vez en la tarea para aprobar sus herramientas (quedan guardadas para las siguientes ejecuciones). En la comprobación de 1.2 la tarea corrió sin pedir permisos con `defaultMode: "auto"`.
-- **Pausar o quitar.** Para pausar, desactiva la tarea "Midgard" en la lista de tareas programadas de la app. Para quitarla del todo: borra la tarea, borra el directorio de estado y, si quieres, borra el artifact desde la galería. Desinstalar el panteón no borra la tarea.
+- **Pausar o quitar.** Para pausar, desactiva la tarea de la escena ("Midgard" o "Saga") en la lista de tareas programadas de la app. Para quitarla del todo: borra la tarea, borra el directorio de estado y, si quieres, borra el artifact desde la galería. Desinstalar el panteón no borra la tarea.
 - **Empezar de cero.** Borra el directorio de estado de la escena y vuelve a escribir `/<escena>`.
 - **Fallos.** Si una fuente falla, la página se publica igualmente con las demás, avisa de cuál y por qué, y usa los últimos datos válidos de esa fuente con su fecha. Si falla algo que impide publicar, el artifact conserva su versión anterior y la siguiente invocación manual lo cuenta. Si el artifact se borra, la tarea no crea otro: la siguiente invocación manual lo explica y pregunta.
 
@@ -337,6 +338,22 @@ Una escena es una vista temática que una tarea programada local mantiene al dí
 **Horario.** Por defecto 08:00 y 14:00 de lunes a viernes (`0 8,14 * * 1-5`, hora local). Cámbialo con `/midgard horario "<cron>"`; solo se admiten expresiones `M H[,H…] * * D[-D]` (minuto fijo, lista de horas, días). La página muestra la hora de la última actualización y la próxima prevista; si pasan más de 2 horas de la próxima sin refresco, avisa de que la tarea puede no estar corriendo.
 
 **Primera vez.** `/midgard` sin estado pregunta el sitio de Jira (si hay varios) y el workspace de Bitbucket, publica el artifact, guarda su URL y crea la tarea "Midgard". Después, `/midgard` refresca; `/midgard refresh` es el modo que usa la tarea.
+
+### Saga
+
+`/saga` publica y mantiene un artifact privado con la retrospectiva semanal del panteón: los fallos que se repiten, con su evidencia, el cambio que propone a una skill y la eval que lo cubriría. Saga no modifica ninguna skill, eval ni archivo del repo.
+
+**Qué lee.** Desde su última ejecución: las señales guardadas (hallazgos de Heimdall, desvíos de Vár y resultados de las evals, ver "Señales") y los `## DEC-NNN` de los `decisions.md` de los changes archivados del panteón y de cada repo que aparece en las señales. La primera ejecución lee todo el historial. Necesita `bun` (para `scripts/signals.ts list`), `node` 22 o posterior y la app de escritorio abierta.
+
+**Qué es un patrón.** El mismo tipo de fallo en 3 o más changes o planes distintos. El modelo solo asigna un tipo a cada elemento nuevo; `skills/saga/scripts/patterns.mjs` cuenta, acumula entre ejecuciones y decide. Las evals en rojo se muestran como evidencia pero no cuentan para el umbral. Por debajo de 3, el fallo no se informa todavía.
+
+**Qué muestra.** Cabecera con la última y la próxima actualización, las señales leídas y las fuentes caídas. Por patrón (`SAGA-<tipo>`): etiqueta nuevo o recurrente, las apariciones (origen como texto copiable: repo, ruta del change o plan, `DEC-NNN`, `STEP-N` o `T-n`; solo se enlaza lo que sea `https:`), el cambio propuesto a un `SKILL.md` o `references/role.md` y la eval propuesta. Sin patrones, un estado vacío con el número de señales leídas.
+
+**Patrones ya informados.** Un patrón no se repite semana tras semana: solo vuelve con apariciones nuevas, marcado recurrente. Solo se marca como informado tras publicar bien; si la publicación falla, la siguiente ejecución lo vuelve a dar. Si una fuente cae, la ventana de lectura no avanza.
+
+**Aprobar.** Dile a Bifröst qué `SAGA-<tipo>` apruebas. Bifröst entra en plan mode con la evidencia, la propuesta y la eval como entrada de Odín; Brokkr implementa y Heimdall valida. Saga no implementa nada.
+
+**Horario.** Por defecto lunes a las 09:00 (`0 9 * * 1`, hora local). Cámbialo con `/saga horario "<cron>"`. **Primera vez.** `/saga` sin estado lee todo, publica el artifact, guarda su URL y crea la tarea "Saga"; después `/saga` refresca y `/saga refresh` es el modo que usa la tarea. Estado en `${XDG_STATE_HOME:-$HOME/.local/state}/nordic-pantheon/scenes/saga/`.
 
 ## Evals
 
@@ -487,6 +504,10 @@ Nuevo especialista Sindri (`nordic-pantheon:sindri`): prepara y aplica con un so
 
 Señales de calidad guardadas fuera de la conversación: Heimdall guarda sus hallazgos (OpenSpec y plan mode), el módulo de Vár sus desvíos y `tests/evals.sh` el resultado de cada eval, en `${XDG_STATE_HOME:-$HOME/.local/state}/nordic-pantheon/signals/` con `scripts/signals.ts` (`add`, `add-evals`, `list`). Ver "Señales". Sin cambios incompatibles.
 
+## Cambios en 1.17.0
+
+Nueva escena Saga (`nordic-pantheon:saga`): cada lunes revisa las señales guardadas y los `decisions.md` archivados y publica en un artifact privado los fallos que se repiten en 3 o más changes o planes, con evidencia, cambio propuesto y eval; no modifica el repo y los patrones aprobados los lleva Bifröst por plan mode. Ver "Saga". Sin cambios incompatibles.
+
 ## Pruebas
 
 ```bash
@@ -495,6 +516,7 @@ bash tests/evals_test.sh
 bash tests/protocol_test.sh
 bash tests/signals_test.sh
 node --test tests/midgard/*.test.mjs
+node --test tests/saga/*.test.mjs
 node --test tests/tyr/*.test.mjs
 node --test tests/sindri/*.test.mjs
 claude plugin validate .
@@ -511,6 +533,8 @@ tsc -p .
 `install_test.sh` ejecuta el instalador con `HOME` temporal y `claude`, `uv`, `pipx`, `graphify`, `git` y `go` falsos, con un `PATH` sin los reales; no toca tu instalación.
 
 `node --test tests/midgard/*.test.mjs` prueba las escenas (librería compartida, reglas, construcción de la página y recogida de GitHub con un `gh` falso en `tests/fixtures/midgard-gh-bin/`) sin red. Node 22 no recorre directorios: usa el patrón de archivos y no `tests/midgard/`.
+
+`node --test tests/saga/*.test.mjs` prueba Saga: el conteo de patrones y su estado entre ejecuciones (`patterns.mjs`: umbral de 3 orígenes, evals como evidencia, recurrentes, `commit`) y la construcción de la página (`build.mjs`, con fixtures en `tests/fixtures/saga/`), sin red ni modelo.
 
 `node --test tests/sindri/*.test.mjs` prueba la recogida de Sindri (hilos resueltos fuera, check en rojo con su log, conflicto, `CHANGES_REQUESTED`, PR ajena, PR fusionada o cerrada y solo lecturas) con un `gh` falso, sin red.
 

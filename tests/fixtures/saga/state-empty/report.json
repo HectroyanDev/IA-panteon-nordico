@@ -1,0 +1,1 @@
+{ "runAt": "2026-12-14T09:00:00.000Z", "signalsRead": 12, "advanceLastRun": true, "sources": [ { "name": "signals", "ok": true }, { "name": "decisions", "ok": true } ], "patterns": [] }
