@@ -1,0 +1,115 @@
+<title>Saga</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: "Cuaderno de retrospectiva". Un bloque por patrón: evidencia, cambio propuesto y eval. */
+:root {
+  --bg: #f6f3ee; --surface: #ffffff; --ink: #231f1a; --muted: #6a6157; --line: #ddd5c9;
+  --accent: #7a4b1f; --ok: #2e7d4f; --warn: #a86a00; --crit: #b23a3a; --info: #3a64a8;
+  --new-bg: #e2ebf8; --rec-bg: #fbf0d9; --warn-bg: #fbf0d9; --crit-bg: #f8e1e1; --info-bg: #e2ebf8; --code-bg: #efe9df;
+  --f-display: "Familjen Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #17130f; --surface: #211b15; --ink: #ece5da; --muted: #a39786; --line: #3a3128;
+  --accent: #e0a56a; --ok: #6fcf97; --warn: #f0b75a; --crit: #ef7c7c; --info: #8fb0ec;
+  --new-bg: #1c2a42; --rec-bg: #3a2c12; --warn-bg: #3a2c12; --crit-bg: #3d1c1e; --info-bg: #1c2a42; --code-bg: #2a231b; color-scheme: dark; } }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.5; margin: 0; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.top { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: end; justify-content: space-between; margin-bottom: 16px; }
+header.top h1 { font-family: var(--f-display); font-size: 30px; margin: 0; letter-spacing: -.01em; }
+.meta { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.meta b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.bands { display: grid; gap: 8px; margin-bottom: 16px; }
+.band { padding: 8px 12px; border-radius: 6px; font-size: 13px; border: 1px solid var(--line); border-left-width: 4px; background: var(--surface); }
+.band.src { border-left-color: var(--crit); background: var(--crit-bg); }
+.band.lost { border-left-color: var(--info); background: var(--info-bg); }
+.empty { padding: 32px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 8px; background: var(--surface); }
+.pattern { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 16px; overflow: hidden; }
+.pattern > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.pattern h2 { font-family: var(--f-mono); font-size: 16px; margin: 0; }
+.chip { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 10px; }
+.chip.nuevo { background: var(--new-bg); color: var(--info); }
+.chip.recurrente { background: var(--rec-bg); color: var(--warn); }
+.count { color: var(--muted); font-size: 13px; }
+.sec { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.sec:last-child { border-bottom: 0; }
+.sec h3 { font-family: var(--f-display); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+ul.occ { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+ul.occ li { display: grid; gap: 2px; }
+.ref { font-family: var(--f-mono); font-size: 12px; background: var(--code-bg); padding: 1px 6px; border-radius: 4px; user-select: all; word-break: break-all; }
+.tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; margin-left: 6px; }
+.tag.new { color: var(--info); border-color: var(--info); }
+.sum { color: var(--ink); }
+.sub { color: var(--muted); font-size: 12px; }
+pre.txt { font-family: var(--f-mono); font-size: 12px; white-space: pre-wrap; background: var(--code-bg); padding: 8px 10px; border-radius: 6px; margin: 4px 0 0; }
+</style>
+<div class="wrap">
+  <header class="top"><h1>Saga</h1><div class="meta" id="meta"></div></header>
+  <div class="bands" id="bands"></div>
+  <main id="patterns"></main>
+</div>
+<script type="application/json" id="snapshot">__SNAPSHOT_JSON__</script>
+<script>
+(function () {
+  var snap = JSON.parse(document.getElementById("snapshot").textContent);
+  var LOST_MS = 2 * 60 * 60 * 1000;
+  var MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function safeHref(u) { return typeof u === "string" && /^https:\/\//.test(u) ? esc(u) : null; }
+  function fmt(iso) { var d = new Date(iso); return d.getDate() + " " + MONTHS[d.getMonth()] + ", " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function fmtDay(iso) { var d = new Date(iso); return d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear(); }
+
+  var meta = '<span>actualizada <b>' + esc(fmt(snap.generatedAt)) + "</b></span>";
+  if (snap.nextRun) meta += '<span>próxima <b>' + esc(fmt(snap.nextRun)) + "</b> (si la app está abierta)</span>";
+  meta += '<span><b>' + esc(snap.signalsRead) + "</b> señales leídas</span>";
+  document.getElementById("meta").innerHTML = meta;
+
+  var bands = "";
+  snap.sources.forEach(function (s) {
+    if (s.ok) return;
+    bands += '<div class="band src"><b>Fuente caída: ' + esc(s.name) + ".</b> " + esc(String(s.error || "sin respuesta").replace(/[.\s]+$/, "")) + ". " +
+      (s.usingDataFrom ? "Se usan los datos del " + esc(fmt(s.usingDataFrom)) + "." : "Sin datos previos.") + "</div>";
+  });
+  if (snap.nextRun && Date.now() - Date.parse(snap.nextRun) > LOST_MS) {
+    bands += '<div class="band lost"><b>El refresco previsto no ha llegado.</b> La tarea programada puede no estar corriendo; la próxima era ' + esc(fmt(snap.nextRun)) + ".</div>";
+  }
+  document.getElementById("bands").innerHTML = bands;
+
+  var SRC = { heimdall: "Heimdall", var: "Vár", eval: "eval", decision: "decisión" };
+  function occ(o) {
+    var href = safeHref(o.url);
+    var ref = '<code class="ref">' + esc(o.ref) + "</code>";
+    return "<li><div>" + (href ? '<a href="' + href + '" rel="noopener noreferrer">' + ref + "</a>" : ref) +
+      '<span class="tag">' + esc(SRC[o.source] || o.source) + "</span>" +
+      (o.counts ? "" : '<span class="tag">evidencia, no cuenta</span>') +
+      (o.isNew ? '<span class="tag new">nueva</span>' : "") + "</div>" +
+      '<div class="sum">' + esc(o.summary) + '</div><div class="sub">' + esc(fmtDay(o.at)) + "</div></li>";
+  }
+  function pattern(p) {
+    return '<section class="pattern" id="' + esc(p.id) + '"><header><h2>' + esc(p.id) + '</h2>' +
+      '<span class="chip ' + esc(p.status) + '">' + esc(p.status) + "</span>" +
+      '<span class="count">' + esc(p.count) + " orígenes distintos" + (p.status === "recurrente" ? ", " + esc(p.newCount) + (p.newCount === 1 ? " aparición nueva" : " apariciones nuevas") : "") + "</span></header>" +
+      '<div class="sec"><h3>Evidencia</h3><ul class="occ">' + p.occurrences.map(occ).join("") + "</ul></div>" +
+      '<div class="sec"><h3>Cambio propuesto</h3><code class="ref">' + esc(p.proposal.file) + '</code><pre class="txt">' + esc(p.proposal.change) + "</pre></div>" +
+      '<div class="sec"><h3>Eval propuesta</h3><code class="ref">' + esc(p.eval.name) + '</code><pre class="txt">' + esc(p.eval.prompt) +
+      "\n\nGrader: " + esc(p.eval.grader) + "</pre></div></section>";
+  }
+  document.getElementById("patterns").innerHTML = snap.patterns.length
+    ? snap.patterns.map(pattern).join("")
+    : '<div class="empty">Sin patrones esta semana: ningún tipo de fallo llega a 3 changes o planes distintos con apariciones nuevas.<br>Señales leídas: <b>' + esc(snap.signalsRead) + "</b>.</div>";
+})();
+</script>

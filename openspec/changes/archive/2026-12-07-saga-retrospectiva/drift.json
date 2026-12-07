@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "change": "saga-retrospectiva",
+  "entries": [
+    {
+      "at": "2026-12-07T10:17:35.958Z",
+      "origin": "auto",
+      "thread": "main",
+      "verdict": "alineado",
+      "ref": "",
+      "plan_step": "Depende de `saga-senales` (almacén y `scripts/signals.ts`)",
+      "reason": "El hilo principal coordina la épica de Saga: confirma el camino, planifica los dos changes y lanza a Brokkr en el worktree de `saga-senales`, que este change necesita antes. El commit de Sindri es un cierre lateral sin cambio de rumbo.",
+      "correction": null,
+      "via": null,
+      "persistent": false
+    },
+    {
+      "at": "2026-12-07T10:17:36.018Z",
+      "origin": "auto",
+      "thread": "ae37d5fbf19a41f70",
+      "verdict": "menor",
+      "ref": "",
+      "plan_step": "Orden de archivo: saga-senales antes que este change",
+      "reason": "El subagente implementa `saga-senales` (`signals.ts`, hook de Vár, Heimdall, README) en su propio worktree. Ninguna tarea T-1..T-7 de `saga-retrospectiva` lo cubre, pero es la dependencia declarada y sigue el tasks.md de ese otro change.",
+      "correction": null,
+      "via": null,
+      "persistent": false
+    }
+  ]
+}

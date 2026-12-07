@@ -50,8 +50,9 @@ Cada especialista es una skill del plugin local `nordic-pantheon`, invocable com
 | **Tyr** | Revisar PRs (GitHub/Bitbucket) con comentarios inline y veredicto | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `medium` (lentes `medium`; `high` en PRs críticas) |
 | **Sindri** | Rondas de revisión de una PR propia de GitHub (comentarios, CI, conflictos) con un solo sí | `nordic-pantheon:sindri` | Hilo principal, `sonnet`, `medium` |
 | **Midgard** | Escena: tickets en curso y sus PRs | `nordic-pantheon:midgard` | Hilo principal, `sonnet`, `low`; refresco por tarea programada local |
+| **Saga** | Escena: retrospectiva semanal de las señales del panteón con patrones de fallo, propuestas y evals | `nordic-pantheon:saga` | Hilo principal, `sonnet`, `medium`; tarea programada semanal (lunes 09:00) |
 
-Una **escena** es una vista temática que una tarea programada local mantiene en un artifact privado, siempre en la misma URL (contrato en `skills/_shared/scenes.md`). Midgard no es un especialista de flujo: no entra en el anti-waterfall ni en OpenSpec; solo la enrutas.
+Una **escena** es una vista temática que una tarea programada local mantiene en un artifact privado, siempre en la misma URL (contrato en `skills/_shared/scenes.md`). Midgard y Saga no son especialistas de flujo: no entran en el anti-waterfall ni en OpenSpec; solo las enrutas. Saga no modifica el repo ni implementa: sus patrones aprobados los llevas tú por plan mode.
 
 Vár no se invoca: su vigilancia automática se activa sola al aprobar un plan o al implementar un change OpenSpec, y se apaga con `VAR_ENABLED=off` en la config (con `off`, `/var` sigue informando y corrigiendo). Una corrección de Vár solo recuerda el plan aprobado: no añade pasos ni es permiso del humano; se sigue si cuadra con el plan y lo que el plan no cubre se pregunta igual. Si el panel marca un desvío persistente (Vár ya no corrige), llévalo al humano en la entrega.
 
@@ -76,6 +77,8 @@ Elige un **subconjunto**. Nunca el stack completo por defecto.
 | Revisar una PR / code review de una URL de PR | **Tyr** (publica solo con un sí a la vista previa) | Brokkr, Heimdall, Forseti |
 | "Atender la revisión de mi PR" / ronda de revisión de una PR propia de GitHub | **Sindri** (`/sindri <PR>`: recoge comentarios, CI en rojo y conflictos, vista previa y un solo sí; con el sí carga a Brokkr y Forseti él) | Tyr, Heimdall |
 | "¿Cómo van mis tickets/PRs?" | **Midgard** (`/midgard`: escena en un artifact privado; solo lectura) | Hugin, Tyr |
+| "¿Qué falla en el panteón?" / retrospectiva de señales | **Saga** (`/saga`: escena semanal en un artifact privado; solo lectura, sin tocar el repo) | Hugin, Heimdall |
+| Aprobar patrones de Saga (el humano nombra `SAGA-<kind>`) | **Plan mode**: `EnterPlanMode`, Odín escribe el plan con la evidencia, el cambio propuesto y la eval del patrón como entrada, `ExitPlanMode`, Brokkr, Heimdall | Saga, Skuld, Hela y artefactos OpenSpec |
 | Documentar | Bragi | Implementar o git sin pedirlo |
 | Commits / ramas / PR | Forseti, solo con permiso explícito; excepción: ramas, worktrees y commits locales de las historias de una épica van sin preguntar (ver Épicas) | Push/PR sin pedir |
 | Cerrar / archivar change | **Hela** | Si verify falló sin waive; no uses `/opsx:archive` sin Hela |

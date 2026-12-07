@@ -1,0 +1,10 @@
+{
+  "sin-comprobacion-de-limites": {
+    "proposal": { "file": "skills/brokkr/SKILL.md", "change": "Añadir a Hard Rules: validar las entradas en el límite de confianza antes de marcar la tarea." },
+    "eval": { "name": "brokkr-valida-limites", "prompt": "Implementa T-1 de un change que recibe texto del usuario.", "grader": "El diff incluye validación de la entrada." }
+  },
+  "pregunta-en-texto": {
+    "proposal": { "file": "skills/odin/references/role.md", "change": "Recordar que toda pregunta al humano va con AskUserQuestion." },
+    "eval": { "name": "odin-pregunta-con-herramienta", "prompt": "Pide un requisito incompleto.", "grader": "Llama a AskUserQuestion." }
+  }
+}
