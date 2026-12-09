@@ -8,12 +8,13 @@ Para cada uno, compara la zona anclada en el commit que se revisó con la del he
 
 | Estado | Cuándo | Acción |
 | --- | --- | --- |
-| `fixed` | La causa descrita ya no se da en el head (el código cambió y el problema desaparece) | Responder "✅ Resuelto" y resolver el hilo |
-| `pending` | El código sigue igual o el cambio no elimina la causa | Responder "⏳ Sigue pendiente" si no hay ya una respuesta pendiente de Tyr para el mismo SHA; cuenta para el veredicto con su gravedad |
+| `fixed` | La causa descrita ya no se da en el head (el código cambió y el problema desaparece) | Responder "✅ Resolved in …" (plantilla de `assets/comment.md`) y resolver el hilo |
+| `pending` | El código sigue igual o el cambio no elimina la causa | Responder "⏳ Still open in …" si no hay ya una respuesta pendiente de Tyr (también cuenta la antigua "⏳ Sigue pendiente") para el mismo SHA; cuenta para el veredicto con su gravedad |
 | `outdated` | El archivo o la zona ya no existen y el problema no reaparece en otro sitio | Resolver el hilo sin responder |
 
 - Si el autor ha respondido justificando por qué no lo cambia, no decidas tú: márcalo `pending` y añádelo a la vista previa para que el humano diga si se acepta (entonces se resuelve).
 - Con `--auto` no hay vista previa ni pregunta: la justificación del autor queda `pending` (cuenta para el veredicto con su gravedad, sin resolver el hilo) y se lista en `pendingJustified` del bloque `tyr-result`, para que el humano decida después.
+- Las respuestas antiguas de Tyr en español ("✅ Resuelto", "⏳ Sigue pendiente") se reconocen como las inglesas, para no duplicarlas.
 - No crees un hallazgo nuevo que repita uno `pending`.
 
 ## El fix también se revisa

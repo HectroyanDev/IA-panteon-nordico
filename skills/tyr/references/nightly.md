@@ -11,9 +11,9 @@ Revisa en lote las PRs que esperan la revisión del humano y deja un informe en 
 - `--bitbucket`: workspace de Bitbucket. Sin él, se omite Bitbucket.
 - `--max`: máximo de PRs por noche (10 por defecto, `MAX_PER_NIGHT` en `scripts/classify.mjs`).
 - `--only`: archivo JSON con una lista de URLs de PR, o el `gate.json` del filtro previo (`references/gate.md`; se usan sus `changed`). Limita la recogida a esas PRs: en GitHub `scripts/nightly-github.mjs --only` descarta las demás antes de las llamadas por PR, y en Bitbucket solo se piden detalle, diff y comentarios de las de la lista. Una fuente listada en `fullSources` se recoge entera. Un archivo vacío, ilegible o con otro formato es un error claro y no se recoge nada. El resto del flujo no cambia (`classify`, `--max`, ejecución, informe).
-- `--origin`: `night` por defecto. Con `day` la cabecera y el mensaje vacío de Slack dicen `Tyr diurno` en lugar de `Tyr nocturno` (la pasada diurna del gate lo pasa). No cambia nada más.
+- `--origin`: `night` por defecto. Con `day` la cabecera y el mensaje vacío de Slack dicen `Tyr daytime` en lugar de `Tyr nightly` (la pasada diurna del gate lo pasa). No cambia nada más.
 - `--quiet-empty`: si `todo` queda vacío, no se publica nada en Slack (solo se guarda `last-run.json`). Es lo que usa la pasada diurna.
-- `--dry-run`: recoge y clasifica igual, ejecuta Tyr con `--dry-run` en cada PR (revisa y calcula el veredicto, pero no publica comentarios, avisos, aprobaciones ni peticiones de cambios en las PRs) y envía el informe a Slack marcado `[dry-run]` (cabecera `*[dry-run] Tyr nocturno · {fecha}*`; lo que cuenta cada hilo es lo que se habría publicado, no lo publicado). Es el modo para probar sin tocar las PRs. En este modo `last-run.json` lleva `"dryRun": true`.
+- `--dry-run`: recoge y clasifica igual, ejecuta Tyr con `--dry-run` en cada PR (revisa y calcula el veredicto, pero no publica comentarios, avisos, aprobaciones ni peticiones de cambios en las PRs) y envía el informe a Slack marcado `[dry-run]` (cabecera `*[dry-run] Tyr nightly · {date}*`; lo que cuenta cada hilo es lo que se habría publicado, no lo publicado). Es el modo para probar sin tocar las PRs. En este modo `last-run.json` lleva `"dryRun": true`.
 
 Ningún dato del sitio (canal, org, workspace) vive en la skill: llegan por argumento.
 
@@ -41,7 +41,7 @@ Los backmerges y los syncs se revisan como cualquier otra PR. Las PRs propias de
 
 1. **Recoger candidatas.**
    - GitHub: `node scripts/nightly-github.mjs --owner <org> --out <scratchpad>/gh.json` (con `--only <archivo>` si se pasó; solo lectura con `gh`: `search prs` con `--review-requested=@me` y con `--reviewed-by=@me`, `pr view` y `api` GET). La segunda búsqueda existe porque la petición de revisión desaparece al revisar y, sin ella, no se podrían re-revisar las PRs con commits nuevos.
-   - Bitbucket: tú, solo con lecturas. Con `--only`, parte de la lista que ya tienes de `gate.md` (o vuelve a pedirla) y quédate solo con las PRs de `changed`, salvo que `fullSources` incluya `bitbucket`; no pidas nada de las demás. `discover`/`executeRead` con `listMyBitbucketReviewRequests` (`workspaceId`, `state: OPEN`, `draft`, `pagelen: 50`; incluye PRs ya aprobadas, que el clasificador filtra), y por cada PR `getBitbucketRepoPullRequest` (draft, head SHA, autor, rama, `created_on`), `getBitbucketRepoPullRequestDiff` (líneas cambiadas: suma de `+` y `-` por archivo, sin los ignorados, ver `isIgnoredPath` en `scripts/classify.mjs`) y `listBitbucketRepoPullRequestComments` (`pagelen: 100`, itera `page`). De los comentarios sale (solo con firmas del usuario actual, ver arriba): `lastTyrSha` (SHA corto del resumen `Revisión de Tyr · {sha}` más reciente con la firma; el clasificador lo compara por prefijo con el head), `tooLargeNotified` (título `## ⚖️ Tyr · PR demasiado larga` con la firma) y `reviewedManually`, con esta regla explícita:
+   - Bitbucket: tú, solo con lecturas. Con `--only`, parte de la lista que ya tienes de `gate.md` (o vuelve a pedirla) y quédate solo con las PRs de `changed`, salvo que `fullSources` incluya `bitbucket`; no pidas nada de las demás. `discover`/`executeRead` con `listMyBitbucketReviewRequests` (`workspaceId`, `state: OPEN`, `draft`, `pagelen: 50`; incluye PRs ya aprobadas, que el clasificador filtra), y por cada PR `getBitbucketRepoPullRequest` (draft, head SHA, autor, rama, `created_on`), `getBitbucketRepoPullRequestDiff` (líneas cambiadas: suma de `+` y `-` por archivo, sin los ignorados, ver `isIgnoredPath` en `scripts/classify.mjs`) y `listBitbucketRepoPullRequestComments` (`pagelen: 100`, itera `page`). De los comentarios sale (solo con firmas del usuario actual, ver arriba): `lastTyrSha` (SHA corto del resumen `Tyr review · {sha}` más reciente con la firma; también se reconoce el título antiguo `Revisión de Tyr · {sha}`; el clasificador lo compara por prefijo con el head), `tooLargeNotified` (título `## ⚖️ Tyr · PR too large`, o el antiguo `## ⚖️ Tyr · PR demasiado larga`, con la firma) y `reviewedManually`, con esta regla explícita:
      - Si existe algún resumen firmado por Tyr del usuario actual, sus aprobaciones o peticiones de cambios cuentan como de Tyr (en Bitbucket la aprobación no lleva cuerpo, así que no puede llevar firma): `reviewedManually` es `false`.
      - Solo es `true` si el usuario actual tiene una aprobación, una petición de cambios o comentarios suyos y NO existe ningún resumen firmado de Tyr suyo.
      - Es la misma idea que en GitHub, donde la review de Tyr lleva la firma en su cuerpo y por eso una aprobación suya firmada no es manual y una sin firma sí. Escribe el mismo formato que GitHub en `<scratchpad>/bb.json`: `{ "source": "bitbucket", "ok": true, "prs": [{ url, platform: "bitbucket", repo, number, author, title, branch, draft, changedLines, headSha, lastTyrSha, reviewedManually, tooLargeNotified, createdAt }] }`.
@@ -61,33 +61,33 @@ Un mensaje cabecera y una respuesta en hilo (`thread_ts` = `ts` de la cabecera) 
 **Cabecera:**
 
 ```
-*Tyr nocturno · {AAAA-MM-DD}*   (con `--origin day`: `Tyr diurno`; en `--dry-run`: `*[dry-run] Tyr nocturno · {AAAA-MM-DD}*`)
-Revisadas: {n} ({r} revisiones, {rr} re-revisiones) · Avisos de tamaño: {t} · Aplazadas: {d} · Saltadas: {s}
-{Si hay avisos de tamaño:} Demasiado largas (aviso publicado): <url|repo#n> ({líneas} líneas), …
-{Si hay aplazadas:} Aplazadas a la próxima noche (máximo {max}): <url|repo#n>, …
-{Si hay saltadas:} Saltadas: {k} borradores, {k} ya revisadas a mano o por Tyr en su head actual, {k} con aviso de tamaño previo, {k} solo archivos ignorados
-{Si `ownRecreated` de GitHub no está vacío:} Propias (recreadas): <url|repo#n>, …
-{Si hay PRs con 0 líneas revisables:} Solo archivos generados/lockfiles, revisar a mano: <url|repo#n>, …
-{Si una fuente falló:} Fuente con error: {GitHub|Bitbucket}: {error}
+*Tyr nightly · {YYYY-MM-DD}*   (with `--origin day`: `Tyr daytime`; in `--dry-run`: `*[dry-run] Tyr nightly · {YYYY-MM-DD}*`)
+Reviewed: {n} ({r} reviews, {rr} re-reviews) · Size notices: {t} · Deferred: {d} · Skipped: {s}
+{If size notices:} Too large (notice posted): <url|repo#n> ({lines} lines), …
+{If deferred:} Deferred to the next night (max {max}): <url|repo#n>, …
+{If skipped:} Skipped: {k} drafts, {k} already reviewed by hand or by Tyr at their current head, {k} with a previous size notice, {k} only ignored files
+{If GitHub `ownRecreated` is not empty:} Own (recreated): <url|repo#n>, …
+{If PRs with 0 reviewable lines:} Only generated files/lockfiles, review by hand: <url|repo#n>, …
+{If a source failed:} Source with error: {GitHub|Bitbucket}: {error}
 ```
 
 **Respuesta en hilo, por PR:**
 
 ```
-<{url}|{repo}#{n}> · {título}
-Autor: {autor} · {Revisión | Re-revisión} · SHA {sha corto}
-Veredicto aplicado: {Aprobada | Cambios solicitados | Comentario (PR propia)}
-Señalado: 🔴 {a} · 🟡 {m} · 🔵 {b}{; en re-revisión: ✅ {f} resueltos · ⏳ {p} pendientes · 🗑️ {o} obsoletos}
-• 🔴 ALTA · {archivo}:{línea} · {título del hallazgo}
-• 🟡 MEDIA · {archivo}:{línea} · {título del hallazgo}
-• 🔵 BAJA · {archivo}:{línea} · {título del hallazgo}
-{Si hay justificaciones del autor sin resolver:} Para decidir tú: {archivo}:{línea} (el autor responde que no lo cambia)
-{Si hubo errores:} Error al publicar: {texto literal}
+<{url}|{repo}#{n}> · {title}
+Author: {author} · {Review | Re-review} · SHA {short sha}
+Verdict applied: {Approved | Changes requested | Comment (own PR)}
+Flagged: 🔴 {h} · 🟡 {m} · 🔵 {l}{; on re-review: ✅ {f} resolved · ⏳ {p} still open · 🗑️ {o} outdated}
+• 🔴 HIGH · {file}:{line} · {finding title}
+• 🟡 MEDIUM · {file}:{line} · {finding title}
+• 🔵 LOW · {file}:{line} · {finding title}
+{If unresolved author justifications:} For you to decide: {file}:{line} (the author replies that they will not change it)
+{If errors:} Error while publishing: {literal text}
 ```
 
-- Cada hallazgo, nuevo o pendiente, va en su línea con gravedad, archivo:línea y título (los pendientes con "(pendiente)"). Sin hallazgos: `Sin hallazgos.`
+- Cada hallazgo, nuevo o pendiente, va en su línea con gravedad, archivo:línea y título (los pendientes con "(still open)"). Sin hallazgos: `No findings.`
 - La cabecera y las respuestas cuentan lo que ocurrió según los ids que devolvió la plataforma; no afirmes una publicación sin ellos.
-- Sin nada que hacer (`todo` vacío): con `--quiet-empty`, nada en Slack; si no, un único mensaje de una línea, `Tyr nocturno · {fecha}: nada que revisar ({s} saltadas).` (`Tyr diurno` con `--origin day`), para saber que corrió. Si se omitió una fuente o falló, dilo en esa línea.
+- Sin nada que hacer (`todo` vacío): con `--quiet-empty`, nada en Slack; si no, un único mensaje de una línea, `Tyr nightly · {date}: nothing to review ({s} skipped).` (`Tyr daytime` con `--origin day`), para saber que corrió. Si se omitió una fuente o falló, dilo en esa línea.
 - Sin `--slack`: devuelve el mismo informe como salida, sin publicar.
 - Mismo tono y reglas anti-tropos que el resto de Tyr (`../_shared/communication.md`).
 

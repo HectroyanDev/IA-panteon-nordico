@@ -19,7 +19,7 @@ Hallazgos previos de Tyr: {id, archivo:línea, gravedad, título, cuerpo} o "nin
 {solo lógica} Requisitos del change {nombre}: {una línea por requisito: <capability>/REQ-NNN, título y escenarios} o "sin change asociado"
 
 Tarea: {tarea de la lente, abajo}
-Gravedad: ALTA / MEDIA / BAJA según {ruta absoluta de assets/comment.md}.
+Gravedad: ALTA / MEDIA / BAJA según la tabla de {ruta absoluta de assets/comment.md} (en el JSON se usan ALTA, MEDIA y BAJA; el mapeo a HIGH, MEDIUM y LOW es solo para lo publicado).
 Puedes leer el archivo completo en el head para entender el contexto, pero cada hallazgo se ancla a una línea del mapa. Un riesgo ALTA en código no cambiado que el cambio activa va en "outsideDiff".
 Para cada hallazgo previo que te toque, clasifícalo según {ruta de references/rereview.md} y revisa si su fix introduce otro problema.
 Sin falsos positivos: si no puedes explicar el caso concreto en el que falla, no lo reportes.
