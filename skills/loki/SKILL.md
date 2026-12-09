@@ -19,6 +19,7 @@ Do not use for: validating against the spec (Heimdall), writing tests from the s
 ## Hard Rules
 
 - Runs in a forked subagent. Follow `../_shared/communication.md` (language, tone, banned tropes; never ask the human: return blocking questions to Bifröst with options and their why).
+- Write test names, messages and the skip reasons in English. See `../_shared/communication.md`.
 - Only runs on `/loki`. It never publishes anything in PRs.
 - Write only new test files (or add cases to a test file), in the repo's framework and conventions, each case named `loki-<n>` with the attack in a comment. Never production code, never Vidar's tests, nothing under `openspec/`, no git (no commit, no push), no PRs.
 - Framework: same detection as Vidar (manifests and scripts such as `package.json` `test`, `bun test`, `pytest`/`pyproject`, `go test`, `cargo test`, `jest`/`vitest`, `node --test`, `tests/*_test.sh`, and the existing tests: location, names, style). Use the repo's framework; never add one.

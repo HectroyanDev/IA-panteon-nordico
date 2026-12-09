@@ -35,9 +35,9 @@ Fold the answers. Do not sketch implementations "while we wait", and never answe
 
 ## Confirmation gate
 
-OpenSpec path: write the user stories in the user's language, in the message, instead of the six-field restate. One story is one change; more than one is an epic (`openspec/epics/<épica>.md`) with no cap on how many (the 1–3 guide is per change). Each story:
+OpenSpec path: write the user stories in the user's language, in the message, instead of the six-field restate. One story is one change; more than one is an epic (`openspec/epics/<épica>.md`) with no cap on how many (the 1–3 guide is per change). Present the stories in the chat in the human's language and in its form ("Como… quiero… para…" in Spanish, "As a … I want … so that …" in English); the epic file (`openspec/epics/<épica>.md`) is written in English, with English descriptive epic and story names. `Sí, confirmo` stays as the confirmation literal. Each story:
 
-- **Como** <rol> **quiero** <capacidad> **para** <beneficio>
+- **As a** <role> **I want** <capability> **so that** <benefit>
 - 3–5 scenarios as acceptance criteria (`WHEN` … `THEN` …), observable, no implementation detail
 
 Outside OpenSpec, restate in the user's language, in the message:
