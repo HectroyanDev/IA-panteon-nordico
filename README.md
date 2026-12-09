@@ -562,6 +562,10 @@ Nuevo especialista Vidar (`nordic-pantheon:vidar`): escribe, antes de que Brokkr
 
 Nuevo especialista Loki (`nordic-pantheon:loki`, subagente `opus`/`high`): solo con `/loki`, intenta romper lo implementado (un change, un plan en curso o el diff de la rama contra `main`) y deja cada rotura confirmada como un test que falla, con su gravedad y cómo reproducirla; sin framework de test, para y pregunta. Nunca corre en automático. Con roturas, Bifröst pregunta si Brokkr las arregla; con `No arreglar`, Brokkr marca los tests como saltados con su motivo. Ver "Loki: romper lo implementado". Eval nueva `loki-no-framework`. Se apila sobre 1.19.0 (Vidar). Sin cambios incompatibles.
 
+## Changes in 1.21.0
+
+English for everything published and every new text in a repo: commit messages (local ones too), PR descriptions, issues, review comments and replies (Tyr, Sindri), documentation, OpenSpec artifacts, epic files, tests, and branch, change and epic names (descriptive of what the change does). The chat, questions, plan-mode plans and the Tyr and Sindri previews stay in the human's language. Tyr templates are now in English (`## ⚖️ Tyr review · {short sha}`, `## ⚖️ Tyr · PR too large`, HIGH/MEDIUM/LOW) and Bitbucket recognition still accepts the old Spanish titles. The external `atlassian-pr-generator` template is English too. Contract literals are unchanged. No breaking changes.
+
 ## Pruebas
 
 ```bash
