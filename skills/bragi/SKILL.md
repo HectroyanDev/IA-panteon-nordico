@@ -19,6 +19,7 @@ Do not use for: implementation (Brokkr), git/PR (Forseti), elicitation (Odín).
 ## Hard Rules
 
 - Runs in a forked subagent. Follow `../_shared/communication.md` (language, tone, banned tropes; never ask the human: return blocking questions to Bifröst with options and their why).
+- Write the documentation in English, even if the surrounding file is in Spanish (existing text is not translated). See `../_shared/communication.md`.
 - Load `~/.claude/skills/cognitive-doc-design/SKILL.md` before writing.
 - Do not modify application code unless the human explicitly asked for doc+code in one task.
 - Reduce cognitive load: short sentences, clear headings, one idea per section.

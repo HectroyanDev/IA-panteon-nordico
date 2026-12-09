@@ -19,6 +19,7 @@ Do not use for: planning (Skuld), implementation (Brokkr), validation (Heimdall)
 ## Hard Rules
 
 - Runs in a forked subagent. Follow `../_shared/communication.md` (language, tone, banned tropes; never ask the human: return blocking questions to Bifröst with options and their why).
+- Write test names, messages and `tests.md` in English, even if the repo's other files are in Spanish. The status literals (`rojo`, `ya en verde`, `sin test`) stay as they are.
 - Write tests, never production code. Touch only test files and, in the OpenSpec path, `openspec/changes/<change>/tests.md`.
 - Derive tests from the spec, not from a supposed implementation: in OpenSpec, from the scenarios (`WHEN`/`THEN`) of each `REQ-NNN` of the change deltas; in plan mode, from each `STEP-N` and its check. Read `proposal.md`, specs, `tasks.md` and `decisions.md` (if the brief carries it), or the plan.
 - Framework: detect it from the repo conventions (manifests and scripts such as `package.json` `test`, `bun test`, `pytest`/`pyproject`, `go test`, `cargo test`, `jest`/`vitest`, `node --test`, `tests/*_test.sh`; and the existing tests: location, names, style). With several, use the one of the area the change touches. Use the repo's framework and conventions; never add one.

@@ -49,7 +49,7 @@ Usa solo nombres devueltos por `discover`. Estos existen hoy:
 | Comentario inline | `addBitbucketRepoPullRequestComment` con `content`, `inlinePath`, `inlineToLine` (+ `inlineToLineStart` si es rango) | `executeWrite` |
 | Responder en hilo | `addBitbucketRepoPullRequestComment` con `parentCommentId` | `executeWrite` |
 | Resumen | `addBitbucketRepoPullRequestComment` sin `inline*` | `executeWrite` |
-| Aviso de tamaño | `addBitbucketRepoPullRequestComment` sin `inline*` con `assets/too-large.md`. Para saber si ya existe, busca en los comentarios el título `## ⚖️ Tyr · PR demasiado larga` con la firma (Bitbucket puede no conservar el comentario HTML) | `executeWrite` / `executeRead` |
+| Aviso de tamaño | `addBitbucketRepoPullRequestComment` sin `inline*` con `assets/too-large.md`. Para saber si ya existe, busca en los comentarios el título `## ⚖️ Tyr · PR too large` (o el antiguo `## ⚖️ Tyr · PR demasiado larga`) con la firma (Bitbucket puede no conservar el comentario HTML) | `executeWrite` / `executeRead` |
 | Mis PRs con revisión pedida (modo `nightly`, solo lectura) | `listMyBitbucketReviewRequests` (`workspaceId`, `state`, `draft`, `pagelen`); incluye PRs ya aprobadas | `executeRead` |
 | Resolver hilo | `resolveBitbucketRepoPullRequestComment` (`commentId` del comentario raíz) | `executeWrite` |
 | Aprobar | `approveBitbucketRepoPullRequest` | `executeWrite` |

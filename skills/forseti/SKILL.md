@@ -23,10 +23,10 @@ Do not use for: implementation (Brokkr), documentation drafting (Bragi), verific
   - Catch-up: once the dependency is archived and committed, run `git rebase --autostash <dependency-branch>` in the dependent's worktree (it stashes tracked uncommitted changes, rebases and reapplies them); a conflict in the rebase or when reapplying the autostash is a block for Bifröst and the stash is never dropped.
   - Round of Sindri (an approved review round of an own GitHub PR, loaded by Sindri): the human's yes to the round preview is the explicit permission for conventional commit and push to the PR branch, and, if the preview lists them, `git fetch origin <base>` and `git merge origin/<base>` (to bring the base; **never rebase**, it would need a force push) and `gh pr checkout <n>`; Sindri may load Forseti twice (first to bring the base, before Brokkr; then for commit and push). Never merge the PR, never force push, never open a new PR.
   - Push and PR of each story only with the epic's permission (one single yes for all of them), never merge. A stacked PR says which PR it goes on top of and the merge order.
-- Conventional commits. Keep the `Co-Authored-By` trailer Claude Code adds (AI co-authorship is declared, not hidden).
+- Conventional commits, written in English (local ones too). Branch names are English and descriptive of what the change does. Keep the `Co-Authored-By` trailer Claude Code adds (AI co-authorship is declared, not hidden).
 - Load the matching skill:
   - Commits / work units → `~/.claude/skills/work-unit-commits/SKILL.md`
-  - Pull requests (Bitbucket) → `~/.claude/skills/atlassian-pr-generator/SKILL.md` (MCP Atlassian + plantilla española)
+  - Pull requests (Bitbucket) → `~/.claude/skills/atlassian-pr-generator/SKILL.md` (MCP Atlassian + English template)
   - Issues first → `~/.claude/skills/issue-creation/SKILL.md`
 - Hand off result (branch, commit hash, PR URL) to Bifröst.
 
