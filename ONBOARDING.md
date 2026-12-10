@@ -35,7 +35,7 @@ Bifröst es el orquestador. Cuatro tareas:
 
 No explora código, no especifica, no implementa, no valida, no documenta ni gestiona git como si fuera el especialista. La única excepción son las tareas **mecánicas** (rename, typo, comando exacto): las hace él y termina.
 
-Bifröst es global si instalaste con `--bifrost=link` (orquesta todas las sesiones). Con `--bifrost=skill`, lo activas en una sesión con `/bifrost`. Ver [Bifröst en el README](README.md#bifröst).
+Bifröst solo se activa en la sesión donde escribes `/bifrost`; la opción `--bifrost` y el symlink global ya no existen (se retiran al reinstalar o actualizar). Ver [Bifröst en el README](README.md#bifröst).
 
 ## 2. El panteón de un vistazo
 
@@ -198,10 +198,10 @@ Reglas completas: [`skills/_shared/communication.md`](skills/_shared/communicati
 
 | Forma | Cuándo usarla |
 | --- | --- |
-| **Lenguaje natural** | Por defecto. Bifröst clasifica y elige especialista |
+| **Lenguaje natural** | Tras `/bifrost`, Bifröst clasifica y elige especialista |
 | **Invocar un especialista** | Cuando ya sabes cuál quieres: `/odin`, `/hugin`, `/munin-mimir` o `/munin-memory`, `/brokkr`, `/heimdall`, `/bragi`, `/forseti`, `/hela`, `/tyr <url PR>`, `/var` |
 | **Fase OpenSpec** | `/opsx:propose`, `/opsx:apply`, `/opsx:verify`, `/opsx:archive` |
-| **`/bifrost`** | Solo si instalaste con `--bifrost=skill` |
+| **`/bifrost`** | Activa a Bifröst en la sesión; es la única forma de activarlo |
 
 ### Qué esperar
 

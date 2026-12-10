@@ -8,7 +8,7 @@ Decidir dónde se ejecuta cada especialista del panteón y con qué modelo, sin 
 ### Requirement: REQ-001 Especialistas en subagente con modelo propio
 Como usuario del panteón quiero que cada especialista en subagente use el modelo y el esfuerzo justos para no pagar tokens que no mejoran el resultado.
 
-Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Vidar, Loki, Brokkr, Heimdall y Bragi SHALL ejecutarse en un subagente con el modelo y el esfuerzo del frontmatter de su `SKILL.md`, sin cambiar los de la sesión principal. La tabla del panteón de `bifrost/CLAUDE.md`, el `README.md` y esta spec MUST mostrar esos mismos valores. Con dos o más historias de una épica en curso, Vidar y Brokkr MUST correr vía `Agent`.
+Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Vidar, Loki, Brokkr, Heimdall y Bragi SHALL ejecutarse en un subagente con el modelo y el esfuerzo del frontmatter de su `SKILL.md`, sin cambiar los de la sesión principal. La tabla del panteón de `skills/bifrost/references/orchestrator.md`, el `README.md` y esta spec MUST mostrar esos mismos valores. Con dos o más historias de una épica en curso, Vidar y Brokkr MUST correr vía `Agent`.
 
 #### Scenario: Delegación de Bifröst
 - **WHEN** Bifröst delega una exploración en Hugin en una sesión con otro modelo
@@ -35,7 +35,7 @@ Hugin, Hugin-graphify, Munin-mimir, Munin-memory, Skuld, Vidar, Loki, Brokkr, He
 - **THEN** se ejecuta en un subagente con `sonnet` y esfuerzo `low`, sin `AskUserQuestion`, y la sesión principal sigue con su modelo al terminar
 
 #### Scenario: Valores coherentes
-- **WHEN** se lee esta spec o la tabla del panteón de `bifrost/CLAUDE.md`
+- **WHEN** se lee esta spec o la tabla del panteón de `skills/bifrost/references/orchestrator.md`
 - **THEN** muestran el mismo modelo y esfuerzo que el frontmatter de cada `SKILL.md`
 
 #### Scenario: Brokkr con varias historias en curso
@@ -102,21 +102,21 @@ Al delegar en un especialista en subagente, Bifröst SHALL incluir en el encargo
 - **THEN** el encargo incluye la ruta del archivo de plan, su contenido completo y las decisiones de la conversación que no estén en el plan
 
 ### Requirement: REQ-005 Modelo y esfuerzo de Bifröst
-Como usuario del panteón quiero que `/bifrost` orqueste con `opus` y esfuerzo `medium` para decidir bien los pasos sin pagar esfuerzo alto en cada turno.
+As a pantheon user I want `/bifrost` to orchestrate with `opus` and effort `medium`, so that it decides the steps well without paying high effort on every turn.
 
-La skill `/bifrost` SHALL fijar modelo `opus` y esfuerzo `medium`, con la misma regla de duración que los especialistas del hilo principal. Bifröst global (`~/.claude/CLAUDE.md`) SHALL usar el modelo y el esfuerzo de la sesión, porque un `CLAUDE.md` no los fija.
+The `/bifrost` skill SHALL set model `opus` and effort `medium`, with the same duration rule as the main-thread specialists. There is no global Bifröst: without `/bifrost`, the session MUST NOT apply Bifröst's instructions.
 
 #### Scenario: Bifröst bajo demanda
-- **WHEN** el humano escribe `/bifrost` con una petición en una sesión con `sonnet`
-- **THEN** ese turno se atiende con `opus` y esfuerzo `medium`, y el siguiente mensaje del humano vuelve a `sonnet`
+- **WHEN** the human types `/bifrost` with a request in a session with `sonnet`
+- **THEN** that turn runs with `opus` and effort `medium`, and the human's next message goes back to `sonnet`
 
 #### Scenario: Bifröst global
-- **WHEN** `~/.claude/CLAUDE.md` apunta a `bifrost/CLAUDE.md` y el humano escribe una petición sin `/bifrost`
-- **THEN** Bifröst se atiende con el modelo y el esfuerzo de la sesión
+- **WHEN** the human writes a request without `/bifrost` after installing the plugin
+- **THEN** Bifröst is not active, and `~/.claude/CLAUDE.md` was not created or replaced by the installer
 
 #### Scenario: Fila de Bifröst en la tabla
-- **WHEN** se lee la fila de Bifröst en la tabla del panteón de `bifrost/CLAUDE.md`
-- **THEN** muestra `opus`, `medium` para `/bifrost`, igual que `skills/bifrost/SKILL.md`
+- **WHEN** the Bifröst row of the pantheon table in `skills/bifrost/references/orchestrator.md` is read
+- **THEN** it shows `opus`, `medium` for `/bifrost`, the same as `skills/bifrost/SKILL.md`, and does not describe a global session mode
 
 ### Requirement: REQ-006 Escalada de esfuerzo en cambios críticos
 Como usuario del panteón quiero que Bifröst me proponga más esfuerzo de validación cuando un cambio o una PR toque una zona crítica para gastar más solo donde un fallo cuesta caro.

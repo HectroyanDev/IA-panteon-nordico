@@ -17,43 +17,49 @@ El repo SHALL incluir `install.sh` con los subcomandos `install`, `update` y `un
 - **THEN** el script muestra la ayuda y sale con código cero sin modificar nada
 
 ### Requirement: REQ-002 Modo interactivo y flags
-`install` SHALL preguntar de forma interactiva cada opción (`mode`, `munin`, `bifrost`, `hugin`) que no reciba por flag, y también `mimir` cuando el backend de Munin es `mimir`, `claude mcp get mimisbrunnr` falla y no llega `--mimir`. Con `--yes`, las opciones sin flag MUST tomar su valor por defecto (`mode=link`, `munin=mimir`, `bifrost=link`, `hugin=plain`, `mimir=install`) sin preguntar. Un valor de flag no válido MUST abortar sin cambios.
+As a pantheon user I want the installer to ask only the options that still exist and to warn me about the removed `--bifrost` flag, so that old install commands keep working without setting up a global Bifröst.
+
+`install` SHALL ask interactively each option (`mode`, `munin`, `hugin`) it does not receive by flag, and also `mimir` when the Munin backend is `mimir`, `claude mcp get mimisbrunnr` fails and `--mimir` is not given. With `--yes`, options without a flag MUST take their default value (`mode=link`, `munin=mimir`, `hugin=plain`, `mimir=install`) without asking. An invalid flag value MUST abort without changes. `install` MUST NOT ask anything about Bifröst; `--bifrost=<any value>` MUST print a warning that the option no longer exists and the install MUST continue without creating `~/.claude/CLAUDE.md`.
 
 #### Scenario: Todo por flags
-- **WHEN** el humano ejecuta `./install.sh install --mode=link --munin=memory --bifrost=skill --hugin=plain`
-- **THEN** el script no hace ninguna pregunta y aplica esas opciones
+- **WHEN** the human runs `./install.sh install --mode=link --munin=memory --hugin=plain`
+- **THEN** the script asks no question and applies those options
 
 #### Scenario: Flag no válido
-- **WHEN** el humano ejecuta `./install.sh install --munin=engram`
-- **THEN** el script informa de los valores válidos y sale con código distinto de cero sin modificar nada
+- **WHEN** the human runs `./install.sh install --munin=engram`
+- **THEN** the script reports the valid values and exits with a non-zero code without changing anything
 
 #### Scenario: Flag de Hugin no válido
-- **WHEN** el humano ejecuta `./install.sh install --hugin=ctags`
-- **THEN** el script informa de que los valores válidos son `plain` y `graphify` y sale con código distinto de cero sin modificar nada
+- **WHEN** the human runs `./install.sh install --hugin=ctags`
+- **THEN** the script reports that the valid values are `plain` and `graphify` and exits with a non-zero code without changing anything
 
 #### Scenario: Flag de Mimir no válido
-- **WHEN** el humano ejecuta `./install.sh install --mimir=maybe`
-- **THEN** el script informa de que los valores válidos son `install` y `skip` y sale con código distinto de cero sin modificar nada ni llamar a `claude`
+- **WHEN** the human runs `./install.sh install --mimir=maybe`
+- **THEN** the script reports that the valid values are `install` and `skip` and exits with a non-zero code without changing anything or calling `claude`
 
 #### Scenario: Valores por defecto
-- **WHEN** el humano ejecuta `./install.sh install --yes`
-- **THEN** el script instala en modo `link`, con Munin `mimir`, Bifröst `link` y Hugin `plain`, sin preguntar y sin instalar graphify, e instala el MCP Mimisbrunnr si `claude mcp get mimisbrunnr` falla
+- **WHEN** the human runs `./install.sh install --yes`
+- **THEN** the script installs in `link` mode, with Munin `mimir` and Hugin `plain`, without asking, without installing graphify and without creating `~/.claude/CLAUDE.md`, and installs the Mimisbrunnr MCP if `claude mcp get mimisbrunnr` fails
 
 #### Scenario: Pregunta del backend de Hugin
-- **WHEN** el humano ejecuta `./install.sh install --mode=link --munin=memory --bifrost=skill` sin `--yes`
-- **THEN** el script pregunta solo el backend de Hugin, con `plain` como valor por defecto
+- **WHEN** the human runs `./install.sh install --mode=link --munin=memory` without `--yes`
+- **THEN** the script asks only the Hugin backend, with `plain` as default
 
 #### Scenario: Pregunta de instalar Mimisbrunnr
-- **WHEN** `claude mcp get mimisbrunnr` falla y el humano ejecuta `./install.sh install --mode=link --munin=mimir --bifrost=skill --hugin=plain` sin `--yes`
-- **THEN** el script pregunta solo si instalar el MCP Mimisbrunnr, con `install` como valor por defecto
+- **WHEN** `claude mcp get mimisbrunnr` fails and the human runs `./install.sh install --mode=link --munin=mimir --hugin=plain` without `--yes`
+- **THEN** the script asks only whether to install the Mimisbrunnr MCP, with `install` as default
 
 #### Scenario: Sin pregunta de Mimisbrunnr si ya está registrado
-- **WHEN** `claude mcp get mimisbrunnr` tiene éxito y el humano ejecuta `./install.sh install --mode=link --munin=mimir --bifrost=skill --hugin=plain` sin `--yes`
-- **THEN** el script no hace ninguna pregunta
+- **WHEN** `claude mcp get mimisbrunnr` succeeds and the human runs `./install.sh install --mode=link --munin=mimir --hugin=plain` without `--yes`
+- **THEN** the script asks no question
 
 #### Scenario: Sin pregunta de Mimisbrunnr con Munin memory
-- **WHEN** `claude mcp get mimisbrunnr` falla y el humano ejecuta `./install.sh install --mode=link --munin=memory --bifrost=skill --hugin=plain` sin `--yes`
-- **THEN** el script no hace ninguna pregunta ni compila ni registra Mimisbrunnr
+- **WHEN** `claude mcp get mimisbrunnr` fails and the human runs `./install.sh install --mode=link --munin=memory --hugin=plain` without `--yes`
+- **THEN** the script asks no question and neither builds nor registers Mimisbrunnr
+
+#### Scenario: Removed Bifröst flag
+- **WHEN** the human runs `./install.sh install --yes --bifrost=link` (or `--bifrost=skill`, or any other value)
+- **THEN** the script prints a warning that `--bifrost` no longer exists, ends with success and `~/.claude/CLAUDE.md` is not created
 
 ### Requirement: REQ-003 Comprobación de dependencias
 `install` SHALL comprobar las dependencias antes de cambiar nada. La ausencia de la CLI `claude` MUST abortar la instalación. La ausencia de `openspec` MUST mostrar un aviso sin abortar. La ausencia del MCP `mimisbrunnr` cuando el backend elegido es `mimir` MUST llevar a instalarlo con `mimir=install` y MUST mostrar un aviso sin abortar con `mimir=skip`.
@@ -93,27 +99,29 @@ En modo `marketplace`, `install` SHALL registrar la raíz del repo como marketpl
 - **THEN** `claude plugin list` muestra `nordic-pantheon@nordic-pantheon` instalado y no existe `~/.claude/skills/nordic-pantheon`
 
 ### Requirement: REQ-006 Configuración persistida
-`install` SHALL escribir `${XDG_CONFIG_HOME:-~/.config}/nordic-pantheon/config` con las opciones de instalación (modo, Bifröst, backends de Munin y Hugin), `GRAPHIFY_INSTALLED_BY`, el backup de `CLAUDE.md` si lo hubo y la vigilancia de Vár (`VAR_ENABLED`, `VAR_MINUTES`, `VAR_TOOL_CALLS`). Reinstalar MUST sobrescribir los valores sin perder un backup existente, un `GRAPHIFY_INSTALLED_BY` no vacío ni los valores de Vár previos.
+As a pantheon user I want the config to keep only the options that still exist, so that nothing in it suggests a global Bifröst.
+
+`install` SHALL write `${XDG_CONFIG_HOME:-~/.config}/nordic-pantheon/config` with the install options (mode, Munin and Hugin backends), `GRAPHIFY_INSTALLED_BY` and Vár's watch (`VAR_ENABLED`, `VAR_MINUTES`, `VAR_TOOL_CALLS`). It MUST NOT write `BIFROST_MODE` nor `CLAUDE_MD_BACKUP`. Reinstalling MUST overwrite the values without losing a non-empty `GRAPHIFY_INSTALLED_BY` or the previous Vár values.
 
 #### Scenario: Config tras instalar
-- **WHEN** termina `./install.sh install --mode=link --munin=memory --bifrost=skill --hugin=plain`
-- **THEN** el archivo de config contiene `INSTALL_MODE=link`, `MUNIN_BACKEND=memory`, `BIFROST_MODE=skill` y `HUGIN_BACKEND=plain`
+- **WHEN** `./install.sh install --mode=link --munin=memory --hugin=plain` finishes on a clean `HOME`
+- **THEN** the config file contains `INSTALL_MODE=link`, `MUNIN_BACKEND=memory` and `HUGIN_BACKEND=plain`, contains neither `BIFROST_MODE` nor `CLAUDE_MD_BACKUP`, and `~/.claude/CLAUDE.md` does not exist
 
 #### Scenario: Reinstalar conserva quién instaló graphify
-- **WHEN** la config indica `GRAPHIFY_INSTALLED_BY=pipx` y el humano reinstala con `--hugin=graphify` o `--hugin=plain`
-- **THEN** la config sigue indicando `GRAPHIFY_INSTALLED_BY=pipx`
+- **WHEN** the config says `GRAPHIFY_INSTALLED_BY=pipx` and the human reinstalls with `--hugin=graphify` or `--hugin=plain`
+- **THEN** the config still says `GRAPHIFY_INSTALLED_BY=pipx`
 
 #### Scenario: Umbrales de Vár por defecto
-- **WHEN** termina `./install.sh install --yes` sin config previa
-- **THEN** el archivo de config contiene `VAR_ENABLED=on`, `VAR_MINUTES=10` y `VAR_TOOL_CALLS=40`
+- **WHEN** `./install.sh install --yes` finishes without a previous config
+- **THEN** the config file contains `VAR_ENABLED=on`, `VAR_MINUTES=10` and `VAR_TOOL_CALLS=40`
 
 #### Scenario: Reinstalar conserva los umbrales de Vár
-- **WHEN** la config indica `VAR_MINUTES=15` y `VAR_TOOL_CALLS=60` y el humano reinstala con otras opciones
-- **THEN** la config sigue indicando `VAR_MINUTES=15` y `VAR_TOOL_CALLS=60`
+- **WHEN** the config says `VAR_MINUTES=15` and `VAR_TOOL_CALLS=60` and the human reinstalls with other options
+- **THEN** the config still says `VAR_MINUTES=15` and `VAR_TOOL_CALLS=60`
 
 #### Scenario: Reinstalar conserva la vigilancia desactivada
-- **WHEN** la config indica `VAR_ENABLED=off` y el humano reinstala con otras opciones
-- **THEN** la config sigue indicando `VAR_ENABLED=off`
+- **WHEN** the config says `VAR_ENABLED=off` and the human reinstalls with other options
+- **THEN** the config still says `VAR_ENABLED=off`
 
 ### Requirement: REQ-007 Instalación idempotente
 Ejecutar `install` dos veces con las mismas opciones SHALL dejar el mismo estado que una sola ejecución, sin crear backups adicionales ni fallar.

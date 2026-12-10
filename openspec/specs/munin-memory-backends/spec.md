@@ -57,8 +57,10 @@ Bifröst SHALL delegar la memoria en la skill que indique `MUNIN_BACKEND` en la 
 - **THEN** Bifröst carga `nordic-pantheon:munin-memory`
 
 ### Requirement: REQ-006 Especialistas agnósticos del backend
-Los especialistas distintos de Munin y `bifrost/CLAUDE.md` SHALL referirse a la memoria como "Munin" sin nombrar herramientas `mimir_*` ni un backend concreto.
+As a pantheon maintainer I want the specialists and Bifröst's instructions to name memory only as "Munin", so that switching the Munin backend needs no other edit.
+
+Specialists other than Munin, and `skills/bifrost/references/orchestrator.md`, SHALL refer to memory as "Munin" without naming `mimir_*` tools or a specific backend.
 
 #### Scenario: Revisión de referencias
-- **WHEN** se buscan `mimir_` en `skills/` excluyendo `skills/munin-mimir/`, y en `bifrost/CLAUDE.md`
-- **THEN** no hay coincidencias
+- **WHEN** `mimir_` is searched in `skills/` excluding `skills/munin-mimir/` (which includes `skills/bifrost/references/orchestrator.md`)
+- **THEN** there are no matches
