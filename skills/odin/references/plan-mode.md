@@ -65,7 +65,7 @@ Rules for the template:
 
 - `## Frontend` is optional and goes after `Enfoque`, only when the change touches screens. It lists the screens Heimdall must capture and how to reach each one, and how to start the app if known (`desconocido` if not). If the change touches frontend and you do not know the screens, ask with `AskUserQuestion` before writing. Without frontend, the section does not appear and the flow does not change.
 - Keep the four mandatory section names exactly (`Requisitos`, `Enfoque`, `Pasos`, `Verificación`): Brokkr and Heimdall look for them.
-- Number the steps `STEP-1`, `STEP-2`… consecutively, no gaps. Brokkr reports done and pending steps by `STEP-N`, Heimdall validates one entry per `STEP-N`, and Vár uses it as `ref`. Plan mode still writes no JSON file and nothing under `openspec/`.
+- Number the steps `STEP-1`, `STEP-2`… consecutively, no gaps. Brokkr reports done and pending steps by `STEP-N`, Heimdall validates one entry per `STEP-N`. Plan mode still writes no JSON file and nothing under `openspec/`.
 - Steps are an ordered, dependent sequence unless one is really independent; write them small enough for one Brokkr pass.
 - `Verificación` lists only checks that can run without the human (tests, `grep`, diffs, commands). If a check needs the human, say so there.
 - No step may require a decision the plan does not make. If one does, it is an Unknown: ask before writing.

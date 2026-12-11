@@ -15,9 +15,9 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import { basename, dirname, join, resolve } from 'node:path'
 
 export const SCHEMA_VERSION = 1
-const SOURCES = ['heimdall', 'var', 'eval']
+const SOURCES = ['heimdall', 'eval']
 const KINDS = ['change', 'plan', 'eval-run']
-const SEVERITIES = ['CRITICAL', 'WARNING', 'SUGGESTION', 'desvío', 'pass', 'fail']
+const SEVERITIES = ['CRITICAL', 'WARNING', 'SUGGESTION', 'pass', 'fail']
 
 type Signal = {
   schema_version: number

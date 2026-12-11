@@ -136,10 +136,6 @@ Como usuario quiero que mi sí explícito al plan escrito en el chat cuente como
 - **WHEN** el humano pide cambios o no da un sí explícito ("ok" o "como veas" no cuentan)
 - **THEN** Odín ajusta el plan y no se delega en Vidar ni en Brokkr
 
-#### Scenario: Sin vigilancia de Vár
-- **WHEN** el plan solo está en el chat
-- **THEN** no hay vigilancia automática de Vár y Bifröst lo dice en la entrega
-
 #### Scenario: Evals de plan mode
 - **WHEN** se ejecuta `tests/evals.sh --case 'bifrost-plan-mode-*'`
 - **THEN** pasan los dos casos

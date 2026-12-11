@@ -56,7 +56,7 @@ Como humano quiero confirmar una sola vez las historias que redacta Odín para p
 - **THEN** esa confirmación cubre planificar, implementar y cerrar cada una de sus historias, sin otra parada por historia
 
 ### Requirement: REQ-003 IDs de traspaso sin grafo
-Como mantenedor del panteón quiero conservar solo los IDs que Vár y Heimdall citan para que el protocolo de traspaso tenga menos piezas. Cada requisito MUST llevar `REQ-NNN` y cada tarea `T-n`; el plan de tareas MUST ser un `tasks.md` sin `plan.json` ni dependencias.
+Como mantenedor del panteón quiero conservar solo los IDs que Heimdall cita para que el protocolo de traspaso tenga menos piezas. Cada requisito MUST llevar `REQ-NNN` y cada tarea `T-n`; el plan de tareas MUST ser un `tasks.md` sin `plan.json` ni dependencias.
 
 #### Scenario: IDs estables
 - **WHEN** Skuld añade un requisito a una capability
@@ -68,11 +68,7 @@ Como mantenedor del panteón quiero conservar solo los IDs que Vár y Heimdall c
 
 #### Scenario: Orden libre
 - **WHEN** Brokkr implementa un change
-- **THEN** sigue el orden de `tasks.md` y Vár no trata como desvío marcar una tarea antes que otra
-
-#### Scenario: Vár cita lo afectado
-- **WHEN** Vár emite un veredicto
-- **THEN** el veredicto lleva `ref` con el `T-n`, el `<capability>/REQ-NNN` o el `STEP-N` afectado y, en el camino OpenSpec, se añade a `drift.json` del change
+- **THEN** sigue el orden de `tasks.md` y marcar una tarea antes que otra no es un fallo para Heimdall
 
 #### Scenario: Heimdall por historia
 - **WHEN** Heimdall valida un change OpenSpec

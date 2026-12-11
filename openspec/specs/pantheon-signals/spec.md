@@ -1,7 +1,7 @@
 # pantheon-signals Specification
 
 ## Purpose
-Guardar las señales de calidad del panteón (hallazgos de Heimdall, desvíos de Vár, resultados de evals) fuera de la conversación y del repo, para que una retrospectiva pueda leerlas semanas después.
+Guardar las señales de calidad del panteón (hallazgos de Heimdall y resultados de evals) fuera de la conversación y del repo, para que una retrospectiva pueda leerlas semanas después.
 
 ## Requirements
 
@@ -13,10 +13,6 @@ Las señales SHALL guardarse fuera de todo repo, en `${XDG_STATE_HOME:-$HOME/.lo
 #### Scenario: Hallazgos de Heimdall
 - **WHEN** Heimdall termina una validación, en OpenSpec o en plan mode
 - **THEN** sus hallazgos (severidad, especialista o archivo implicado, descripción y el change o plan de origen) quedan guardados y sobreviven a la conversación
-
-#### Scenario: Juicio de desvío de Vár
-- **WHEN** Vár emite un juicio de desvío
-- **THEN** el juicio queda guardado con su hilo, su `ref` y el plan o change de origen, y sobrevive a la sesión
 
 #### Scenario: Resultados de las evals
 - **WHEN** se ejecutan las evals

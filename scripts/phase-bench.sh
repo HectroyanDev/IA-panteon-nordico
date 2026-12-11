@@ -17,7 +17,6 @@
 #                              global, hooks, plugins); el fixture no tiene settings
 # Si el transcript de una fase no aparece en ~/.claude/projects, el agregador
 # lo reporta como "sesión no encontrada" (no hay respaldo con stream-json).
-# Vár no se mide: no se ha comprobado que su módulo corra en `claude -p`.
 set -uo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -45,7 +44,7 @@ Ejecuta Skuld, Brokkr, Heimdall y Hela, en ese orden, sobre un repo de juguete
 con \`claude -p\` (una sesión por fase) y muestra los tokens de cada fase.
 Cada fase hace llamadas reales con tu credencial. Sin --yes solo imprime los
 comandos que lanzaría. No mide Odín ni el camino plan mode (no hay
-AskUserQuestion ni EnterPlanMode en \`claude -p\`) ni a Vár.
+AskUserQuestion ni EnterPlanMode en \`claude -p\`).
 
 Flags:
   --yes          Ejecuta de verdad (cuesta dinero: hasta 4 x --budget)

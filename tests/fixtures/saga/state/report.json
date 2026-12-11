@@ -12,7 +12,7 @@
       "occurrences": [
         { "id": "a", "source": "heimdall", "originType": "change", "repo": "/r/pantheon", "originId": "add-x", "ref": "/r/pantheon · change add-x · T-2", "at": "2026-12-02T10:00:00.000Z", "summary": "T-2: la tarea no valida <img src=x onerror=alert(1)> en el límite", "counts": true, "isNew": true },
         { "id": "b", "source": "heimdall", "originType": "change", "repo": "/r/pantheon", "originId": "add-y", "ref": "/r/pantheon · change add-y · T-1", "at": "2026-12-04T10:00:00.000Z", "summary": "T-1: sin comprobación de límites", "counts": true, "isNew": true },
-        { "id": "c", "source": "var", "originType": "plan", "repo": "/r/pantheon", "originId": "plan-3", "ref": "/r/pantheon · plan plan-3 · STEP-2", "at": "2026-12-05T10:00:00.000Z", "summary": "STEP-2: desvío por omitir comprobación", "counts": true, "isNew": true, "url": "https://example.com/plan-3" },
+        { "id": "c", "source": "heimdall", "originType": "plan", "repo": "/r/pantheon", "originId": "plan-3", "ref": "/r/pantheon · plan plan-3 · STEP-2", "at": "2026-12-05T10:00:00.000Z", "summary": "STEP-2: comprobación omitida", "counts": true, "isNew": true, "url": "https://example.com/plan-3" },
         { "id": "d", "source": "eval", "originType": "eval-run", "repo": "/r/pantheon", "originId": "run-1", "ref": "/r/pantheon · eval run-1 · caso-falla", "at": "2026-12-06T10:00:00.000Z", "summary": "caso-falla: no-pregunta", "counts": false, "isNew": true }
       ]
     },
@@ -22,7 +22,7 @@
         { "id": "e", "source": "decision", "originType": "change", "repo": "/r/pantheon", "originId": "add-z", "ref": "/r/pantheon · openspec/changes/archive/2026-12-01-add-z · DEC-001", "at": "2026-12-01T00:00:00.000Z", "summary": "Se preguntó en texto </script><script>alert(2)</script>", "counts": true, "isNew": false },
         { "id": "f", "source": "heimdall", "originType": "change", "repo": "/r/pantheon", "originId": "add-w", "ref": "/r/pantheon · change add-w · T-4", "at": "2026-12-08T10:00:00.000Z", "summary": "T-4: pregunta fuera de AskUserQuestion", "counts": true, "isNew": true },
         { "id": "g", "source": "heimdall", "originType": "change", "repo": "/r/pantheon", "originId": "add-v", "ref": "/r/pantheon · change add-v · T-2", "at": "2026-12-02T10:00:00.000Z", "summary": "T-2: pregunta en texto", "counts": true, "isNew": false },
-        { "id": "h", "source": "var", "originType": "plan", "repo": "/r/pantheon", "originId": "plan-7", "ref": "/r/pantheon · plan plan-7 · STEP-1", "at": "2026-12-03T10:00:00.000Z", "summary": "STEP-1: desvío, pregunta en texto", "counts": true, "isNew": false }
+        { "id": "h", "source": "heimdall", "originType": "plan", "repo": "/r/pantheon", "originId": "plan-7", "ref": "/r/pantheon · plan plan-7 · STEP-1", "at": "2026-12-03T10:00:00.000Z", "summary": "STEP-1: pregunta en texto", "counts": true, "isNew": false }
       ]
     }
   ]

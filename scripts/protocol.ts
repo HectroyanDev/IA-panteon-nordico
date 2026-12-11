@@ -8,8 +8,8 @@
 // Sale con 0 si todo está bien, 1 si hay fallos y 2 si el uso es incorrecto.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { changeRequirements, formatReqId, maxReqNumber, parseDelta, parseScenarios, parseSpecTitles, parseTasks, splitReqTitle } from '../hooks/var/plan'
-import type { ChangeReq, Delta } from '../hooks/var/plan'
+import { changeRequirements, formatReqId, maxReqNumber, parseDelta, parseScenarios, parseSpecTitles, parseTasks, splitReqTitle } from './openspec-parse'
+import type { ChangeReq, Delta } from './openspec-parse'
 
 type Deltas = Record<string, Delta>
 /** Escenarios del bloque MODIFIED de cada capability (clave: título). */

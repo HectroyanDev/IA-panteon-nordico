@@ -12,7 +12,7 @@ Saga SHALL ser una escena (`pantheon-scenes`) y MUST no modificar ninguna skill,
 
 #### Scenario: Lectura semanal
 - **WHEN** llega la ejecución semanal programada
-- **THEN** Saga lee los `decisions.md` de los changes archivados, los hallazgos de Heimdall, los juicios de Vár y los resultados de las evals desde su última ejecución
+- **THEN** Saga lee los `decisions.md` de los changes archivados, los hallazgos de Heimdall y los resultados de las evals desde su última ejecución
 
 #### Scenario: Patrón con evidencia
 - **WHEN** el mismo tipo de fallo aparece en 3 o más changes o planes distintos

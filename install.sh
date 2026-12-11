@@ -83,7 +83,7 @@ config_get() {
 
 config_write() {
   # $1 install_mode, $2 munin_backend, $3 hugin_backend,
-  # $4 graphify_installed_by, $5 var_enabled, $6 var_minutes, $7 var_tool_calls
+  # $4 graphify_installed_by
   mkdir -p "$CONFIG_DIR"
   local tmp="$CONFIG_FILE.tmp.$$"
   {
@@ -91,9 +91,6 @@ config_write() {
     printf 'MUNIN_BACKEND=%s\n' "$2"
     printf 'HUGIN_BACKEND=%s\n' "$3"
     printf 'GRAPHIFY_INSTALLED_BY=%s\n' "$4"
-    printf 'VAR_ENABLED=%s\n' "$5"
-    printf 'VAR_MINUTES=%s\n' "$6"
-    printf 'VAR_TOOL_CALLS=%s\n' "$7"
     printf 'REPO_DIR=%s\n' "$REPO_DIR"
   } >"$tmp"
   mv -f "$tmp" "$CONFIG_FILE"
@@ -482,10 +479,6 @@ cmd_install() {
   [ "$MODE" = link ] && check_skills_link_free
 
   GRAPHIFY_BY="$(config_get GRAPHIFY_INSTALLED_BY)"
-  # Vigilancia de Vár: se conserva lo que ya hubiera; por defecto on, 10 y 40.
-  VAR_EN="$(config_get VAR_ENABLED)"; VAR_EN="${VAR_EN:-on}"
-  VAR_MIN="$(config_get VAR_MINUTES)"; VAR_MIN="${VAR_MIN:-10}"
-  VAR_CALLS="$(config_get VAR_TOOL_CALLS)"; VAR_CALLS="${VAR_CALLS:-40}"
 
   if [ "$MODE" = link ]; then
     remove_marketplace_install
@@ -499,7 +492,7 @@ cmd_install() {
   ensure_graphify
   ensure_mimisbrunnr
 
-  config_write "$MODE" "$MUNIN" "$HUGIN" "$GRAPHIFY_BY" "$VAR_EN" "$VAR_MIN" "$VAR_CALLS"
+  config_write "$MODE" "$MUNIN" "$HUGIN" "$GRAPHIFY_BY"
   info "Config guardada en $CONFIG_FILE (modo $MODE, Munin $MUNIN, Hugin $HUGIN)."
   remind_session
 }

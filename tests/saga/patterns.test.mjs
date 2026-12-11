@@ -54,7 +54,7 @@ test("3 apariciones del mismo change → nada", () => {
 });
 
 test("el mismo id de change en repos distintos son orígenes distintos; planes cuentan", () => {
-  const dir = state([sig(1), sig(2, { repo: "/r/otro", origin: { kind: "change", id: "change-1" } }), sig(3, { source: "var", severity: "desvío", origin: { kind: "plan", id: "plan-9" } })]);
+  const dir = state([sig(1), sig(2, { repo: "/r/otro", origin: { kind: "change", id: "change-1" } }), sig(3, { origin: { kind: "plan", id: "plan-9" } })]);
   assert.equal(cycle(dir).patterns[0].count, 3);
 });
 

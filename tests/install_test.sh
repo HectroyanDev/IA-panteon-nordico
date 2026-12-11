@@ -656,24 +656,12 @@ c_reinstall_keeps_graphify_by() {
   rc_is 0
   cfg_has "HUGIN_BACKEND=plain"; cfg_has "GRAPHIFY_INSTALLED_BY=pipx"
 }
-c_var_defaults() {
-  run install --yes
-  rc_is 0
-  cfg_has "VAR_ENABLED=on"; cfg_has "VAR_MINUTES=10"; cfg_has "VAR_TOOL_CALLS=40"
-}
-c_var_keeps_thresholds() {
+c_var_config_dropped() {
   seed_config plain ""
-  printf 'VAR_MINUTES=15\nVAR_TOOL_CALLS=60\n' >>"$CONFIG"
+  printf 'VAR_ENABLED=off\nVAR_MINUTES=15\nVAR_TOOL_CALLS=60\n' >>"$CONFIG"
   run install --yes --munin=memory
   rc_is 0
-  cfg_has "VAR_MINUTES=15"; cfg_has "VAR_TOOL_CALLS=60"; cfg_has "VAR_ENABLED=on"
-}
-c_var_keeps_disabled() {
-  seed_config plain ""
-  printf 'VAR_ENABLED=off\n' >>"$CONFIG"
-  run install --yes --munin=memory
-  rc_is 0
-  cfg_has "VAR_ENABLED=off"; cfg_has "VAR_MINUTES=10"; cfg_has "VAR_TOOL_CALLS=40"
+  cfg_lacks VAR_ENABLED; cfg_lacks VAR_MINUTES; cfg_lacks VAR_TOOL_CALLS
 }
 # ---------------------------------------------------------------- instalación de graphify
 
@@ -1213,9 +1201,7 @@ t "graphify: falla pipx, plain y éxito"                 c_graphify_install_fail
 t "graphify: falla uv, plain y no prueba pipx"          c_graphify_uv_install_fails
 t "volver a plain no desinstala graphify"               c_graphify_back_to_plain
 t "graphify no se instala si la instalación aborta"     c_graphify_not_installed_when_aborting
-t "umbrales de Vár por defecto"                         c_var_defaults
-t "reinstalar conserva los umbrales de Vár"             c_var_keeps_thresholds
-t "reinstalar conserva la vigilancia desactivada"       c_var_keeps_disabled
+t "reinstalar quita la config de Vár"                  c_var_config_dropped
 t "idempotencia: dos install --yes"                     c_idempotent
 t "idempotencia: dos install en marketplace"            c_idempotent_marketplace
 t "update enlace: symlink ausente se recrea"            c_update_link_missing
