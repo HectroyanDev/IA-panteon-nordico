@@ -12,7 +12,7 @@ trap 'rm -rf "$SUITE"' EXIT
 # Copia del repo: los symlinks y la caché apuntan a ella, no al repo real.
 REPO="$SUITE/repo"
 mkdir -p "$REPO"
-cp -R "$SRC_DIR/install.sh" "$SRC_DIR/skills" "$SRC_DIR/bifrost" "$SRC_DIR/.claude-plugin" "$REPO/"
+cp -R "$SRC_DIR/install.sh" "$SRC_DIR/skills" "$SRC_DIR/.claude-plugin" "$REPO/"
 REPO="$(cd "$REPO" && pwd -P)"
 
 # `openspec` falso, en su propio directorio para poder quitarlo.
@@ -85,6 +85,7 @@ rc_nonzero() { [ "$RC" != 0 ] || fail "código 0, esperado ≠ 0"; }
 out_has()    { grep -qF -- "$1" "$OUT" || fail "la salida no contiene: $1"; }
 out_lacks()  { ! grep -qF -- "$1" "$OUT" || fail "la salida contiene: $1"; }
 cfg_has()    { grep -qxF -- "$1" "$CONFIG" 2>/dev/null || fail "config sin línea: $1"; }
+cfg_lacks()   { ! grep -qE -- "^$1=" "$CONFIG" 2>/dev/null || fail "config contiene: $1"; }
 cfg_get()    { grep -E "^$1=" "$CONFIG" | cut -d= -f2-; }
 is_link_to() { [ -L "$1" ] && [ "$(readlink -f "$1")" = "$(readlink -f "$2")" ]; }
 plugin_listed() { grep -qxF "nordic-pantheon@nordic-pantheon" "$FAKE_CLAUDE_STATE/plugins.txt" 2>/dev/null; }
@@ -133,7 +134,7 @@ have_graphify() { command -v graphify >/dev/null 2>&1; }
 # Config previa con graphify instalado por el instalador.
 seed_config() { # $1 HUGIN_BACKEND, $2 GRAPHIFY_INSTALLED_BY
   mkdir -p "$(dirname "$CONFIG")"
-  printf 'INSTALL_MODE=link\nBIFROST_MODE=skill\nMUNIN_BACKEND=memory\nHUGIN_BACKEND=%s\nGRAPHIFY_INSTALLED_BY=%s\nCLAUDE_MD_BACKUP=\nREPO_DIR=%s\n' \
+  printf 'INSTALL_MODE=link\nMUNIN_BACKEND=memory\nHUGIN_BACKEND=%s\nGRAPHIFY_INSTALLED_BY=%s\nREPO_DIR=%s\n' \
     "$1" "$2" "$REPO" >"$CONFIG"
 }
 # Simula una instalación previa por marketplace.
@@ -141,7 +142,7 @@ seed_marketplace() {
   printf 'nordic-pantheon\t%s\n' "$REPO" >"$FAKE_CLAUDE_STATE/marketplaces.txt"
   echo "nordic-pantheon@nordic-pantheon" >"$FAKE_CLAUDE_STATE/plugins.txt"
   mkdir -p "$FAKE_CLAUDE_STATE/cache/nordic-pantheon@nordic-pantheon"
-  cp -R "$REPO/skills" "$REPO/bifrost" "$FAKE_CLAUDE_STATE/cache/nordic-pantheon@nordic-pantheon/"
+  cp -R "$REPO/skills" "$FAKE_CLAUDE_STATE/cache/nordic-pantheon@nordic-pantheon/"
 }
 
 # Ejecuta un caso: $1 nombre, $2 función.
@@ -172,15 +173,15 @@ c_no_subcommand() {
 c_help() {
   run --help
   rc_is 0; out_has "Subcomandos:"; out_has "--purge"; out_has "--hugin=plain|graphify"
-  out_has "--mimir=install|skip"
+  out_has "--mimir=install|skip"; out_lacks "--bifrost"
   check "HOME modificado" home_empty
   check "claude llamado" test ! -e "$FAKE_CLAUDE_STATE/log.txt"
 }
 c_all_flags_no_questions() {
-  run install --mode=link --munin=memory --bifrost=skill
-  rc_is 0; out_lacks "Modo de instalación"; out_lacks "Backend de Munin"; out_lacks "Bifröst global"
+  run install --mode=link --munin=memory
+  rc_is 0; out_lacks "Modo de instalación"; out_lacks "Backend de Munin"; out_lacks "Bifröst"
   check "sin symlink de skills" is_link_to "$LINK" "$REPO"
-  check "CLAUDE.md creado con bifrost=skill" test ! -e "$CMD"
+  check "CLAUDE.md creado" test ! -e "$CMD" -a ! -L "$CMD"
   cfg_has "MUNIN_BACKEND=memory"
 }
 c_invalid_flag() {
@@ -189,20 +190,20 @@ c_invalid_flag() {
   check "HOME modificado" home_empty
   check "claude llamado" test ! -e "$FAKE_CLAUDE_STATE/log.txt"
 }
-c_invalid_mode_and_bifrost() {
+c_invalid_mode() {
   run install --mode=copy
   rc_nonzero; out_has "link marketplace"
-  run install --bifrost=global
-  rc_nonzero; out_has "link skill"
   check "HOME modificado" home_empty
 }
 c_defaults_yes() {
   run install --yes
   rc_is 0; out_lacks "Modo de instalación"
-  cfg_has "INSTALL_MODE=link"; cfg_has "MUNIN_BACKEND=mimir"; cfg_has "BIFROST_MODE=link"
+  cfg_has "INSTALL_MODE=link"; cfg_has "MUNIN_BACKEND=mimir"
   cfg_has "HUGIN_BACKEND=plain"; cfg_has "GRAPHIFY_INSTALLED_BY="
+  cfg_lacks "BIFROST_MODE"; cfg_lacks "CLAUDE_MD_BACKUP"
   check "sin symlink de skills" is_link_to "$LINK" "$REPO"
-  check "sin symlink de CLAUDE.md" is_link_to "$CMD" "$REPO/bifrost/CLAUDE.md"
+  check "CLAUDE.md creado" test ! -e "$CMD" -a ! -L "$CMD"
+  out_lacks "Bifröst"
 }
 c_defaults_yes_no_graphify() {
   use_tools uv pipx
@@ -211,24 +212,26 @@ c_defaults_yes_no_graphify() {
   check "instaló algo con Hugin plain" test ! -e "$(TOOLS_LOG)"
 }
 c_interactive_answers() {
-  run_stdin 'marketplace\nmemory\nskill\nplain\n' install
-  rc_is 0; out_has "Modo de instalación"; out_has "Backend de Munin"; out_has "Bifröst global"; out_has "Backend de Hugin"
-  cfg_has "INSTALL_MODE=marketplace"; cfg_has "MUNIN_BACKEND=memory"; cfg_has "BIFROST_MODE=skill"
+  run_stdin 'marketplace\nmemory\nplain\n' install
+  rc_is 0; out_has "Modo de instalación"; out_has "Backend de Munin"; out_lacks "Bifröst"; out_has "Backend de Hugin"
+  cfg_has "INSTALL_MODE=marketplace"; cfg_has "MUNIN_BACKEND=memory"
+  cfg_lacks "BIFROST_MODE"
   cfg_has "HUGIN_BACKEND=plain"
 }
 c_interactive_defaults() {
-  run_stdin '\n\n\n\n' install
-  rc_is 0
-  cfg_has "INSTALL_MODE=link"; cfg_has "MUNIN_BACKEND=mimir"; cfg_has "BIFROST_MODE=link"
+  run_stdin '\n\n\n' install
+  rc_is 0; out_lacks "Bifröst"
+  cfg_has "INSTALL_MODE=link"; cfg_has "MUNIN_BACKEND=mimir"
+  cfg_lacks "BIFROST_MODE"
   cfg_has "HUGIN_BACKEND=plain"
 }
 c_interactive_partial_flags() {
-  run_stdin 'memory\n\n' install --mode=link --bifrost=skill
-  rc_is 0; out_lacks "Modo de instalación"; out_has "Backend de Munin"; out_lacks "Bifröst global"
+  run_stdin 'memory\n\n' install --mode=link
+  rc_is 0; out_lacks "Modo de instalación"; out_has "Backend de Munin"; out_lacks "Bifröst"
   cfg_has "MUNIN_BACKEND=memory"
 }
 c_hugin_all_flags_no_questions() {
-  run install --mode=link --munin=memory --bifrost=skill --hugin=plain
+  run install --mode=link --munin=memory --hugin=plain
   rc_is 0; out_lacks "Backend de Hugin"; out_lacks "Modo de instalación"
   cfg_has "HUGIN_BACKEND=plain"
 }
@@ -239,19 +242,19 @@ c_hugin_invalid_flag() {
   check "claude llamado" test ! -e "$FAKE_CLAUDE_STATE/log.txt"
 }
 c_hugin_prompt_only() {
-  run_stdin '\n' install --mode=link --munin=memory --bifrost=skill
+  run_stdin '\n' install --mode=link --munin=memory
   rc_is 0; out_has "Backend de Hugin"; out_has "[plain/graphify] (plain)"
-  out_lacks "Modo de instalación"; out_lacks "Backend de Munin"; out_lacks "Bifröst global"
+  out_lacks "Modo de instalación"; out_lacks "Backend de Munin"; out_lacks "Bifröst"
   cfg_has "HUGIN_BACKEND=plain"
 }
 c_hugin_prompt_graphify() {
   use_tools pipx
-  run_stdin 'graphify\n' install --mode=link --munin=memory --bifrost=skill
+  run_stdin 'graphify\n' install --mode=link --munin=memory
   rc_is 0; out_has "Backend de Hugin"
   cfg_has "HUGIN_BACKEND=graphify"; cfg_has "GRAPHIFY_INSTALLED_BY=pipx"
 }
 c_hugin_interactive_invalid() {
-  run_stdin 'ctags\n' install --mode=link --munin=memory --bifrost=skill
+  run_stdin 'ctags\n' install --mode=link --munin=memory
   rc_nonzero; out_has "plain graphify"
   check "config creada" test ! -e "$CONFIG"
 }
@@ -296,20 +299,20 @@ c_mimir_invalid_flag() {
 }
 c_mimir_prompt_only() {
   export FAKE_MIMIR=0
-  run_stdin '\n' install --mode=link --munin=mimir --bifrost=skill --hugin=plain --mimir=skip
+  run_stdin '\n' install --mode=link --munin=mimir --hugin=plain --mimir=skip
   out_lacks "Instalar el MCP Mimisbrunnr"
-  run_stdin 'skip\n' install --mode=link --munin=mimir --bifrost=skill --hugin=plain
+  run_stdin 'skip\n' install --mode=link --munin=mimir --hugin=plain
   rc_is 0; out_has "Instalar el MCP Mimisbrunnr"; out_has "[install/skip] (install)"
-  out_lacks "Modo de instalación"; out_lacks "Backend de Munin"; out_lacks "Bifröst global"; out_lacks "Backend de Hugin"
+  out_lacks "Modo de instalación"; out_lacks "Backend de Munin"; out_lacks "Bifröst"; out_lacks "Backend de Hugin"
 }
 c_mimir_no_prompt_registered() {
   export FAKE_MIMIR=1
-  run install --mode=link --munin=mimir --bifrost=skill --hugin=plain
+  run install --mode=link --munin=mimir --hugin=plain
   rc_is 0; out_lacks "Instalar el MCP Mimisbrunnr"
 }
 c_mimir_no_prompt_memory() {
   export FAKE_MIMIR=0
-  run install --mode=link --munin=memory --bifrost=skill --hugin=plain
+  run install --mode=link --munin=memory --hugin=plain
   rc_is 0; out_lacks "Instalar el MCP Mimisbrunnr"
   tools_lacks '^(git|go) '
   check "registró Mimisbrunnr" test ! -e "$FAKE_CLAUDE_STATE/mimir-registered"
@@ -337,7 +340,7 @@ c_mimir_install() {
 c_mimir_prompt_install() {
   export FAKE_MIMIR=0
   use_tools git go
-  run_stdin '\n' install --mode=link --munin=mimir --bifrost=skill --hugin=plain
+  run_stdin '\n' install --mode=link --munin=mimir --hugin=plain
   rc_is 0; out_has "Instalar el MCP Mimisbrunnr"
   check "no quedó registrado" mimir_registered
 }
@@ -573,7 +576,7 @@ c_missing_openspec() {
   check "no instaló" is_link_to "$LINK" "$REPO"
 }
 c_link_clean() {
-  run install --mode=link --munin=mimir --bifrost=skill
+  run install --mode=link --munin=mimir
   rc_is 0
   check "symlink de skills" is_link_to "$LINK" "$REPO"
   check "plugin de marketplace instalado" eval '! plugin_listed'
@@ -629,17 +632,18 @@ c_marketplace_keeps_foreign_link() {
   check "symlink ajeno retirado" is_link_to "$LINK" "$CASE_DIR/otro"
 }
 c_config_contents() {
-  run install --mode=link --munin=memory --bifrost=skill
+  run install --mode=link --munin=memory
   rc_is 0
-  cfg_has "INSTALL_MODE=link"; cfg_has "MUNIN_BACKEND=memory"; cfg_has "BIFROST_MODE=skill"
-  cfg_has "REPO_DIR=$REPO"; cfg_has "CLAUDE_MD_BACKUP="
+  cfg_has "INSTALL_MODE=link"; cfg_has "MUNIN_BACKEND=memory"
+  cfg_has "REPO_DIR=$REPO"; cfg_lacks "BIFROST_MODE"; cfg_lacks "CLAUDE_MD_BACKUP"
+  check "CLAUDE.md creado" test ! -e "$CMD" -a ! -L "$CMD"
   cfg_has "HUGIN_BACKEND=plain"; cfg_has "GRAPHIFY_INSTALLED_BY="
 }
 c_config_hugin_graphify() {
   use_tools pipx
-  run install --mode=link --munin=memory --bifrost=skill --hugin=graphify
+  run install --mode=link --munin=memory --hugin=graphify
   rc_is 0
-  cfg_has "INSTALL_MODE=link"; cfg_has "MUNIN_BACKEND=memory"; cfg_has "BIFROST_MODE=skill"
+  cfg_has "INSTALL_MODE=link"; cfg_has "MUNIN_BACKEND=memory"; cfg_lacks "BIFROST_MODE"
   cfg_has "HUGIN_BACKEND=graphify"; cfg_has "GRAPHIFY_INSTALLED_BY=pipx"
 }
 c_reinstall_keeps_graphify_by() {
@@ -786,23 +790,15 @@ c_config_is_not_sourced() {
   rc_is 0
   check "la config se ejecutó" test ! -e "$CASE_DIR/pwned"
 }
-c_reinstall_keeps_backup() {
-  mkdir -p "$HOME/.claude"; echo original >"$CMD"
-  run install --yes
-  local bak; bak="$(cfg_get CLAUDE_MD_BACKUP)"
-  [ -n "$bak" ] || fail "no guardó backup"
-  run install --yes --munin=memory
-  rc_is 0
-  cfg_has "CLAUDE_MD_BACKUP=$bak"; cfg_has "MUNIN_BACKEND=memory"
-}
 c_idempotent() {
-  mkdir -p "$HOME/.claude"; echo original >"$CMD"
+  mkdir -p "$HOME/.claude"; echo propio >"$CMD"
   run install --yes
   rc_is 0
   local cfg1 tree1; cfg1="$(cat "$CONFIG")"; tree1="$(cd "$HOME" && find . | sort)"
   run install --yes
   rc_is 0
-  [ "$(backups)" = 1 ] || fail "backups: $(backups), esperado 1"
+  [ "$(backups)" = 0 ] || fail "backups: $(backups), esperado 0"
+  [ "$(cat "$CMD")" = propio ] || fail "tocó CLAUDE.md ajeno"
   [ "$cfg1" = "$(cat "$CONFIG")" ] || fail "la config cambió"
   [ "$tree1" = "$(cd "$HOME" && find . | sort)" ] || fail "el árbol de HOME cambió"
 }
@@ -952,79 +948,192 @@ c_purge_requires_uninstall() {
 
 # ---------------------------------------------------------------- bifrost-activation
 
-c_bifrost_no_previous() {
-  run install --yes --bifrost=link
-  rc_is 0
-  check "sin symlink" is_link_to "$CMD" "$REPO/bifrost/CLAUDE.md"
+LEGACY_BAK() { printf '%s' "$HOME/.claude/CLAUDE.md.bak-nordic-20260101-000000"; }
+# Estado heredado de una instalación anterior: CLAUDE.md es el symlink a
+# <repo>/bifrost/CLAUDE.md (roto: la carpeta ya no existe) y la config guarda el backup.
+# $1 = "backup" crea además el CLAUDE.md original en el backup y lo anota en la config.
+seed_legacy_link() {
+  mkdir -p "$HOME/.claude" "$(dirname "$CONFIG")"
+  [ -e "$CONFIG" ] || printf 'INSTALL_MODE=link\nMUNIN_BACKEND=memory\nHUGIN_BACKEND=plain\nREPO_DIR=%s\n' "$REPO" >"$CONFIG"
+  sed -i '/^BIFROST_MODE=/d;/^CLAUDE_MD_BACKUP=/d' "$CONFIG"
+  printf 'BIFROST_MODE=link\n' >>"$CONFIG"
+  if [ "${1:-}" = backup ]; then
+    echo original >"$(LEGACY_BAK)"
+    printf 'CLAUDE_MD_BACKUP=%s\n' "$(LEGACY_BAK)" >>"$CONFIG"
+  else
+    printf 'CLAUDE_MD_BACKUP=\n' >>"$CONFIG"
+  fi
+  rm -f "$CMD"; ln -s "$REPO/bifrost/CLAUDE.md" "$CMD"
+}
+is_original() { [ ! -L "$CMD" ] && [ "$(cat "$CMD" 2>/dev/null)" = original ]; }
+
+# bifrost-activation/REQ-001 + pantheon-installer/REQ-002/REQ-006: instalación limpia
+c_bifrost_clean_install() {
+  run install --yes
+  rc_is 0; out_lacks "Bifröst"
+  check "CLAUDE.md creado" test ! -e "$CMD" -a ! -L "$CMD"
   [ "$(backups)" = 0 ] || fail "creó backup"
-  cfg_has "CLAUDE_MD_BACKUP="
+  cfg_lacks "BIFROST_MODE"; cfg_lacks "CLAUDE_MD_BACKUP"
 }
-c_bifrost_previous_file() {
-  mkdir -p "$HOME/.claude"; echo original >"$CMD"
-  run install --yes --bifrost=link
-  rc_is 0
-  check "sin symlink" is_link_to "$CMD" "$REPO/bifrost/CLAUDE.md"
-  [ "$(backups)" = 1 ] || fail "backups: $(backups)"
-  local bak; bak="$(cfg_get CLAUDE_MD_BACKUP)"
-  [[ "$bak" =~ /CLAUDE\.md\.bak-nordic-[0-9]{8}-[0-9]{6}$ ]] || fail "ruta de backup inesperada: $bak"
-  [ "$(cat "$bak" 2>/dev/null)" = original ] || fail "backup sin el contenido original"
+# pantheon-installer/REQ-002: flag retirado
+c_bifrost_removed_flag() {
+  local v
+  for v in link skill foo; do
+    setup
+    run install --yes --bifrost="$v"
+    rc_is 0; out_has "--bifrost"
+    check "CLAUDE.md creado con --bifrost=$v" test ! -e "$CMD" -a ! -L "$CMD"
+    check "sin symlink de skills (--bifrost=$v)" is_link_to "$LINK" "$REPO"
+    cfg_lacks "BIFROST_MODE"; cfg_lacks "CLAUDE_MD_BACKUP"
+  done
 }
-c_bifrost_previous_foreign_symlink() {
-  mkdir -p "$HOME/.claude"; echo ajeno >"$CASE_DIR/ajeno.md"; ln -s "$CASE_DIR/ajeno.md" "$CMD"
-  run install --yes --bifrost=link
-  rc_is 0
-  check "sin symlink" is_link_to "$CMD" "$REPO/bifrost/CLAUDE.md"
-  local bak; bak="$(cfg_get CLAUDE_MD_BACKUP)"
-  check "backup no es el symlink ajeno" is_link_to "$bak" "$CASE_DIR/ajeno.md"
+c_bifrost_removed_flag_with_other_flags() {
+  run install --mode=link --munin=memory --hugin=plain --bifrost=link
+  rc_is 0; out_has "--bifrost"; out_lacks "Backend de Munin"
+  cfg_has "MUNIN_BACKEND=memory"; cfg_has "HUGIN_BACKEND=plain"
+  check "CLAUDE.md creado" test ! -e "$CMD" -a ! -L "$CMD"
 }
-c_bifrost_already_linked() {
-  mkdir -p "$HOME/.claude"; ln -s "$REPO/bifrost/CLAUDE.md" "$CMD"
-  run install --yes --bifrost=link
+# bifrost-activation/REQ-004: install
+c_bifrost_legacy_install_restores_backup() {
+  seed_legacy_link backup
+  run install --yes
   rc_is 0
-  [ "$(backups)" = 0 ] || fail "creó backup"
-  check "symlink cambiado" is_link_to "$CMD" "$REPO/bifrost/CLAUDE.md"
-  cfg_has "CLAUDE_MD_BACKUP="
+  check "CLAUDE.md original no restaurado" is_original
+  [ "$(backups)" = 0 ] || fail "el backup sigue en disco"
+  cfg_lacks "CLAUDE_MD_BACKUP"; cfg_lacks "BIFROST_MODE"
+}
+c_bifrost_legacy_install_no_backup() {
+  seed_legacy_link
+  run install --yes
+  rc_is 0
+  check "CLAUDE.md sigue existiendo" test ! -e "$CMD" -a ! -L "$CMD"
+  cfg_lacks "CLAUDE_MD_BACKUP"
+}
+c_bifrost_legacy_install_valid_target() {
+  # El symlink heredado también se retira si el destino aún existe.
+  mkdir -p "$REPO/bifrost"; echo viejo >"$REPO/bifrost/CLAUDE.md"
+  seed_legacy_link backup
+  run install --yes
+  rc_is 0
+  check "CLAUDE.md original no restaurado" is_original
+  rm -rf "$REPO/bifrost"
+}
+# bifrost-activation/REQ-004: update
+c_bifrost_legacy_update_restores_backup() {
+  run install --yes
+  seed_legacy_link backup
+  run update
+  rc_is 0
+  check "CLAUDE.md original no restaurado" is_original
+  [ "$(backups)" = 0 ] || fail "el backup sigue en disco"
+}
+c_bifrost_legacy_update_no_backup() {
+  run install --yes
+  seed_legacy_link
+  run update
+  rc_is 0
+  check "CLAUDE.md sigue existiendo" test ! -e "$CMD" -a ! -L "$CMD"
+}
+# bifrost-activation/REQ-004: uninstall
+c_bifrost_legacy_uninstall_restores_backup() {
+  run install --yes
+  seed_legacy_link backup
+  run uninstall
+  rc_is 0
+  check "CLAUDE.md original no restaurado" is_original
+  check "config sigue" test ! -e "$CONFIG"
+}
+c_bifrost_legacy_uninstall_no_backup() {
+  run install --yes
+  seed_legacy_link
+  run uninstall
+  rc_is 0
+  check "CLAUDE.md sigue existiendo" test ! -e "$CMD" -a ! -L "$CMD"
+}
+# bifrost-activation/REQ-004: CLAUDE.md ajeno intacto
+c_bifrost_foreign_file_untouched() {
+  local cmdname
+  for cmdname in install update uninstall; do
+    setup
+    run install --yes
+    mkdir -p "$HOME/.claude"; echo propio >"$CMD"
+    echo "CLAUDE_MD_BACKUP=" >>"$CONFIG"
+    run "$cmdname" $([ "$cmdname" = install ] && echo --yes)
+    rc_is 0
+    [ -f "$CMD" ] && [ ! -L "$CMD" ] && [ "$(cat "$CMD")" = propio ] || fail "$cmdname tocó un CLAUDE.md ajeno"
+  done
+}
+c_bifrost_foreign_symlink_untouched() {
+  local cmdname
+  for cmdname in install update uninstall; do
+    setup
+    run install --yes
+    mkdir -p "$HOME/.claude"; echo ajeno >"$CASE_DIR/ajeno.md"; ln -s "$CASE_DIR/ajeno.md" "$CMD"
+    run "$cmdname" $([ "$cmdname" = install ] && echo --yes)
+    rc_is 0
+    is_link_to "$CMD" "$CASE_DIR/ajeno.md" || fail "$cmdname tocó un symlink ajeno"
+  done
+}
+c_bifrost_foreign_symlink_keeps_backup() {
+  # Con un symlink ajeno no se restaura ni se mueve el backup de la config.
+  run install --yes
+  mkdir -p "$HOME/.claude"; echo original >"$(LEGACY_BAK)"
+  echo ajeno >"$CASE_DIR/ajeno.md"; ln -s "$CASE_DIR/ajeno.md" "$CMD"
+  printf 'CLAUDE_MD_BACKUP=%s\n' "$(LEGACY_BAK)" >>"$CONFIG"
+  run update
+  rc_is 0
+  check "symlink ajeno tocado" is_link_to "$CMD" "$CASE_DIR/ajeno.md"
+  [ -e "$(LEGACY_BAK)" ] || fail "movió el backup con un symlink ajeno"
+}
+
+# bifrost-activation/REQ-001, specialist-execution/REQ-005, munin-memory-backends/REQ-006: contenido del repo
+frontmatter() { awk 'NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} NR>1{print}' "$1"; }
+c_bifrost_skill_frontmatter() {
+  local f="$SRC_DIR/skills/bifrost/SKILL.md" fm
+  fm="$(frontmatter "$f")"
+  grep -qx 'disable-model-invocation: true' <<<"$fm" || fail "falta disable-model-invocation: true"
+  grep -qx 'model: opus' <<<"$fm" || fail "falta model: opus"
+  grep -qx 'effort: medium' <<<"$fm" || fail "falta effort: medium"
+}
+c_bifrost_skill_loads_orchestrator() {
+  local f="$SRC_DIR/skills/bifrost/SKILL.md"
+  grep -qF 'references/orchestrator.md' "$f" || fail "SKILL.md no lee references/orchestrator.md"
+  ! grep -qF 'bifrost/CLAUDE.md' "$f" || fail "SKILL.md aún cita bifrost/CLAUDE.md"
+  ! grep -qiF "session's \`CLAUDE.md\`" "$f" || fail "SKILL.md aún dice que son el CLAUDE.md de la sesión"
+  ! grep -qF 'already active' "$f" || fail "SKILL.md conserva la regla de Bifröst ya activo"
 }
 c_bifrost_single_source() {
-  run install --yes --bifrost=link
-  echo "línea nueva" >>"$REPO/bifrost/CLAUDE.md"
-  grep -qx "línea nueva" "$CMD" || fail "el symlink no refleja el cambio"
-  grep -qx "línea nueva" "$LINK/bifrost/CLAUDE.md" || fail "la skill no ve el cambio"
-  sed -i '$d' "$REPO/bifrost/CLAUDE.md"
+  check "existe la carpeta bifrost/" test ! -e "$SRC_DIR/bifrost"
+  check "falta skills/bifrost/references/orchestrator.md" test -s "$SRC_DIR/skills/bifrost/references/orchestrator.md"
 }
-c_bifrost_link_to_skill() {
-  mkdir -p "$HOME/.claude"; echo original >"$CMD"
-  run install --yes --bifrost=link
-  run install --yes --bifrost=skill
-  rc_is 0
-  check "CLAUDE.md sigue siendo symlink" test ! -L "$CMD"
-  [ "$(cat "$CMD" 2>/dev/null)" = original ] || fail "no restauró el original"
-  [ "$(backups)" = 0 ] || fail "el backup sigue en disco"
-  cfg_has "BIFROST_MODE=skill"; cfg_has "CLAUDE_MD_BACKUP="
+c_bifrost_orchestrator_not_global() {
+  local f="$SRC_DIR/skills/bifrost/references/orchestrator.md"
+  [ -s "$f" ] || { fail "falta $f"; return; }
+  ! grep -qE 'Bifröst global|este archivo|sesión \(global\)|sin frontmatter' "$f" || fail "el orquestador aún se describe como global: $(grep -nE 'Bifröst global|este archivo|sesión \(global\)|sin frontmatter' "$f" | head -3 | tr '\n' ' ')"
+  local row; row="$(grep -E '^\| \*\*Bifröst\*\*' "$f")"
+  [ -n "$row" ] || { fail "sin fila de Bifröst en la tabla"; return; }
+  grep -qF '/bifrost' <<<"$row" || fail "la fila de Bifröst no cita /bifrost"
+  grep -qF 'opus' <<<"$row" && grep -qF 'medium' <<<"$row" || fail "la fila de Bifröst no dice opus, medium"
 }
-c_bifrost_skill_keeps_foreign() {
-  mkdir -p "$HOME/.claude"; echo propio >"$CMD"
-  run install --yes --bifrost=skill
-  rc_is 0
-  [ "$(cat "$CMD")" = propio ] || fail "tocó CLAUDE.md ajeno"
-  [ "$(backups)" = 0 ] || fail "creó backup"
+c_bifrost_no_mimir_refs() {
+  local hits; hits="$(grep -rn 'mimir_' "$SRC_DIR/skills" --exclude-dir=munin-mimir 2>/dev/null)"
+  [ -z "$hits" ] || fail "mimir_ fuera de munin-mimir: $(head -2 <<<"$hits" | tr '\n' ' ')"
 }
-c_uninstall_restores_backup() {
-  mkdir -p "$HOME/.claude"; echo original >"$CMD"
-  run install --yes
-  run uninstall
-  rc_is 0
-  check "CLAUDE.md sigue siendo symlink" test ! -L "$CMD"
-  [ "$(cat "$CMD" 2>/dev/null)" = original ] || fail "no restauró el original"
-  [ "$(backups)" = 0 ] || fail "el backup sigue en disco"
+c_bifrost_texts_no_global() {
+  # skills/bifrost no cita nada global; README y ONBOARDING solo en líneas del flag retirado o la migración.
+  local pat='Bifröst global|bifrost/CLAUDE\.md|--bifrost=link|BIFROST_MODE'
+  local hits; hits="$(grep -rnE "$pat" "$SRC_DIR/skills/bifrost" 2>/dev/null)"
+  [ -z "$hits" ] || fail "skills/bifrost cita un Bifröst global: $(head -2 <<<"$hits" | tr '\n' ' ')"
+  local f bad
+  for f in README.md ONBOARDING.md; do
+    bad="$(grep -nE "$pat" "$SRC_DIR/$f" | grep -viE 'ya no existe|no longer|removed|retirad|elimin|migra|legacy|heredad|antigu|1\.22' )"
+    [ -z "$bad" ] || fail "$f describe un Bifröst global: $(head -2 <<<"$bad" | tr '\n' ' ')"
+  done
 }
-c_uninstall_foreign_claude_md() {
-  mkdir -p "$HOME/.claude"; echo propio >"$CMD"
-  run install --yes --bifrost=skill
-  run uninstall
-  rc_is 0
-  [ "$(cat "$CMD")" = propio ] || fail "tocó CLAUDE.md ajeno"
-  check "CLAUDE.md convertido en symlink" test ! -L "$CMD"
+c_bifrost_installer_source_clean() {
+  local f="$SRC_DIR/install.sh"
+  ! grep -qE 'BIFROST_SRC|bifrost_link|^[[:space:]]*local .*BIFROST_MODE' "$f" || fail "install.sh conserva el código de Bifröst global"
+  ! grep -qF -- '--bifrost=link|skill' "$f" || fail "la ayuda aún lista --bifrost=link|skill"
 }
 
 # ---------------------------------------------------------------- ejecución
@@ -1034,7 +1143,7 @@ t "sin subcomando muestra ayuda y falla"                c_no_subcommand
 t "--help sale con 0 sin modificar nada"                c_help
 t "todo por flags: sin preguntas"                       c_all_flags_no_questions
 t "flag --munin no válido aborta sin cambios"           c_invalid_flag
-t "flags --mode/--bifrost no válidos abortan"           c_invalid_mode_and_bifrost
+t "flag --mode no válido aborta sin cambios"           c_invalid_mode
 t "--yes usa los valores por defecto"                   c_defaults_yes
 t "--yes con uv y pipx disponibles no instala graphify" c_defaults_yes_no_graphify
 t "--hugin: todo por flags, sin preguntas"              c_hugin_all_flags_no_questions
@@ -1104,7 +1213,6 @@ t "graphify: falla pipx, plain y éxito"                 c_graphify_install_fail
 t "graphify: falla uv, plain y no prueba pipx"          c_graphify_uv_install_fails
 t "volver a plain no desinstala graphify"               c_graphify_back_to_plain
 t "graphify no se instala si la instalación aborta"     c_graphify_not_installed_when_aborting
-t "reinstalar conserva CLAUDE_MD_BACKUP"                c_reinstall_keeps_backup
 t "umbrales de Vár por defecto"                         c_var_defaults
 t "reinstalar conserva los umbrales de Vár"             c_var_keeps_thresholds
 t "reinstalar conserva la vigilancia desactivada"       c_var_keeps_disabled
@@ -1127,15 +1235,26 @@ t "uninstall sin el gestor: avisa y termina"            c_uninstall_graphify_man
 t "uninstall con fallo del gestor: avisa y termina"     c_uninstall_graphify_fails
 t "uninstall --purge no toca graphify-out de proyectos" c_uninstall_graphify_purge_keeps_graph_out
 t "--purge fuera de uninstall aborta"                   c_purge_requires_uninstall
-t "Bifröst link sin CLAUDE.md previo"                   c_bifrost_no_previous
-t "Bifröst link con CLAUDE.md propio: backup"           c_bifrost_previous_file
-t "Bifröst link con symlink ajeno: backup"              c_bifrost_previous_foreign_symlink
-t "Bifröst ya enlazado: sin backup"                     c_bifrost_already_linked
-t "Bifröst: una sola fuente"                            c_bifrost_single_source
-t "Bifröst link → skill restaura el backup"             c_bifrost_link_to_skill
-t "Bifröst skill no toca CLAUDE.md ajeno"               c_bifrost_skill_keeps_foreign
-t "uninstall restaura el backup"                        c_uninstall_restores_backup
-t "uninstall no toca CLAUDE.md ajeno"                   c_uninstall_foreign_claude_md
+t "Bifröst: instalación limpia sin CLAUDE.md ni claves"   c_bifrost_clean_install
+t "Bifröst: --bifrost=link|skill|foo avisa y continúa"     c_bifrost_removed_flag
+t "Bifröst: --bifrost junto a otros flags"                 c_bifrost_removed_flag_with_other_flags
+t "Bifröst legado: install restaura el backup"             c_bifrost_legacy_install_restores_backup
+t "Bifröst legado: install sin backup retira el symlink"   c_bifrost_legacy_install_no_backup
+t "Bifröst legado: install con destino existente"          c_bifrost_legacy_install_valid_target
+t "Bifröst legado: update restaura el backup"              c_bifrost_legacy_update_restores_backup
+t "Bifröst legado: update sin backup retira el symlink"    c_bifrost_legacy_update_no_backup
+t "Bifröst legado: uninstall restaura el backup"           c_bifrost_legacy_uninstall_restores_backup
+t "Bifröst legado: uninstall sin backup retira el symlink" c_bifrost_legacy_uninstall_no_backup
+t "CLAUDE.md ajeno intacto en install/update/uninstall"    c_bifrost_foreign_file_untouched
+t "symlink ajeno intacto en install/update/uninstall"      c_bifrost_foreign_symlink_untouched
+t "symlink ajeno: el backup de la config no se mueve"      c_bifrost_foreign_symlink_keeps_backup
+t "skill de Bifröst: frontmatter"                          c_bifrost_skill_frontmatter
+t "skill de Bifröst: carga references/orchestrator.md"     c_bifrost_skill_loads_orchestrator
+t "Bifröst: una sola fuente, sin carpeta bifrost/"         c_bifrost_single_source
+t "orquestador sin Bifröst global y fila de la tabla"      c_bifrost_orchestrator_not_global
+t "sin referencias mimir_ fuera de munin-mimir"            c_bifrost_no_mimir_refs
+t "textos sin Bifröst global"                              c_bifrost_texts_no_global
+t "install.sh sin código de Bifröst global"                c_bifrost_installer_source_clean
 
 printf '\n%d pasan, %d fallan\n' "$PASS" "$FAIL"
 if [ "$FAIL" != 0 ]; then

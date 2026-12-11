@@ -11,8 +11,9 @@ Para cada uno, compara la zona anclada en el commit que se revisó con la del he
 | `fixed` | La causa descrita ya no se da en el head (el código cambió y el problema desaparece) | Responder "✅ Resolved in …" (plantilla de `assets/comment.md`) y resolver el hilo |
 | `pending` | El código sigue igual o el cambio no elimina la causa | Responder "⏳ Still open in …" si no hay ya una respuesta pendiente de Tyr (también cuenta la antigua "⏳ Sigue pendiente") para el mismo SHA; cuenta para el veredicto con su gravedad |
 | `outdated` | El archivo o la zona ya no existen y el problema no reaparece en otro sitio | Resolver el hilo sin responder |
+| `inherited` | La causa ya estaba en base: el comentario se hizo antes de que Tyr separara lo heredado | Responder "↩️ Inherited" (plantilla de `assets/comment.md`), resolver el hilo y apuntarlo en el ledger; no cuenta para el veredicto |
 
-- Si el autor ha respondido justificando por qué no lo cambia, no decidas tú: márcalo `pending` y añádelo a la vista previa para que el humano diga si se acepta (entonces se resuelve).
+- Si el autor ha respondido justificando por qué no lo cambia, no decidas tú: márcalo `pending` y añádelo a la vista previa para que el humano diga si se acepta (entonces se resuelve y se apunta en el ledger como `accepted by`).
 - Con `--auto` no hay vista previa ni pregunta: la justificación del autor queda `pending` (cuenta para el veredicto con su gravedad, sin resolver el hilo) y se lista en `pendingJustified` del bloque `tyr-result`, para que el humano decida después.
 - Las respuestas antiguas de Tyr en español ("✅ Resuelto", "⏳ Sigue pendiente") se reconocen como las inglesas, para no duplicarlas.
 - No crees un hallazgo nuevo que repita uno `pending`.
@@ -26,3 +27,22 @@ Las líneas que cambiaron para arreglar un hallazgo previo forman parte del diff
 - deja código muerto o duplicado.
 
 Lo que encuentren va como hallazgo nuevo inline.
+
+## Re-revisión incremental
+
+Una segunda pasada no debe encontrar lo que la primera no vio: solo mira lo que cambió desde entonces.
+
+- **SHA anterior:** el de la cabecera `## ⚖️ Tyr review · {short sha}` del último resumen de Tyr (o la antigua `Revisión de Tyr`), o el de la línea `Reviewed up to` de su ledger.
+- **Mapa comentable:** solo las líneas del lado nuevo que cambiaron entre ese SHA y el head (`references/platforms.md`, «Diff desde la última revisión»), cruzadas con el mapa de la PR (paso 2 de `SKILL.md`): una línea que ya no forma parte del diff de la PR tampoco se comenta. Las lentes reciben el diff completo como contexto.
+- **Vuelve al mapa completo** si no se puede sacar ese diff: SHA anterior que no es ancestro del head (force-push o rebase), comparación que falla o plataforma sin la operación. El ledger sigue evitando repeticiones.
+- Los hallazgos previos (`fixed` / `pending` / `outdated`) se clasifican igual que siempre, estén o no en el mapa incremental.
+
+## Ledger
+
+El resumen de cada revisión (`assets/summary.md`) acaba con una sección `### Review ledger`: lo que Tyr ya decidió no levantar, para que la siguiente pasada no lo repita. Es visible a propósito: Bitbucket puede no conservar los comentarios HTML.
+
+- **Leer:** al empezar, toma el ledger del último resumen de Tyr (el más reciente con la firma). Sin ledger, vacío. Pasa sus entradas a las lentes y al verificador.
+- **Entradas:** `` `{archivo}:{línea}` · {causa en ≤ 12 palabras} · {decisión} ``, con decisión `inherited`, `not a problem: {motivo}` (verificador `refuted`) o `accepted by {quién}: {motivo}` (justificación del autor que el humano aceptó en la vista previa).
+- **Escribir:** el ledger nuevo = el anterior + lo decidido en esta pasada, sin duplicados (misma causa y archivo). Una entrada cae si su zona ya no existe en el head.
+- **Cuándo vuelve a contar:** una entrada solo impide repetir el hallazgo mientras la zona siga igual. Si la PR cambia esas líneas, el caso se evalúa de nuevo (y su entrada cae si ya no aplica).
+- `pending` y `duplicate` no van al ledger: el primero sigue abierto en su hilo, el segundo vive en el comentario de otro.

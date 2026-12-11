@@ -31,8 +31,8 @@ test("STEP-1: the language section lists the untranslated contract literals", ()
   }
 });
 
-test("STEP-2: bifrost/CLAUDE.md states the English rule for published content", () => {
-  assert.match(read("bifrost/CLAUDE.md"), /English/);
+test("STEP-2: skills/bifrost/references/orchestrator.md states the English rule for published content", () => {
+  assert.match(read("skills/bifrost/references/orchestrator.md"), /English/);
 });
 
 test("STEP-3: Forseti no longer forces a Spanish template", () => {
@@ -124,8 +124,8 @@ test("STEP-8: Vidar keeps its status literals", () => {
   for (const lit of ["rojo", "ya en verde", "sin test"]) assert.ok(t.includes(lit), lit);
 });
 
-test("STEP-9: plugin version is 1.21.0", () => {
-  assert.equal(JSON.parse(read(".claude-plugin/plugin.json")).version, "1.21.0");
+test("STEP-9: plugin version is 1.22.0", () => {
+  assert.equal(JSON.parse(read(".claude-plugin/plugin.json")).version, "1.22.0");
 });
 
 test("STEP-9: README has a 1.21.0 changelog entry", () => {

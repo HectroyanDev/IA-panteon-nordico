@@ -8,13 +8,13 @@ Plugin de Claude Code con un equipo de especialistas (el panteón) orquestados p
 ./install.sh install --yes
 ```
 
-Instala en modo `link`, con Munin sobre Mimisbrunnr y Bifröst como orquestador global. Después abre una sesión nueva de Claude Code.
+Instala en modo `link`, con Munin sobre Mimisbrunnr y Bifröst solo bajo demanda con `/bifrost`. Después abre una sesión nueva de Claude Code.
 
 ## El panteón
 
 | Especialista | Trabajo | Skill | Dónde corre / modelo / esfuerzo |
 | --- | --- | --- | --- |
-| Bifröst | Orquestar, decidir pasos, entregar | `nordic-pantheon:bifrost` | Global vía `~/.claude/CLAUDE.md` o bajo demanda con `/bifrost` (sesión en global; `opus`, `medium` con `/bifrost`) |
+| Bifröst | Orquestar, decidir pasos, entregar | `nordic-pantheon:bifrost` | Solo bajo demanda con `/bifrost` (hilo principal; `opus`, `medium`) |
 | Odín | Especificar / elicitar requisitos | `nordic-pantheon:odin` | Hilo principal, `opus`, `medium` |
 | Hugin | Explorar código leyéndolo | `nordic-pantheon:hugin` | Subagente, `sonnet`, `medium` |
 | Hugin-graphify | Explorar código consultando el grafo de graphify | `nordic-pantheon:hugin-graphify` | Subagente, `sonnet`, `low` |
@@ -57,7 +57,7 @@ Probado en Linux.
 ```bash
 ./install.sh install                                              # pregunta cada opción
 ./install.sh install --yes                                        # valores por defecto
-./install.sh install --mode=link --munin=memory --bifrost=skill   # todo por flags, sin preguntas
+./install.sh install --mode=link --munin=memory --hugin=plain     # todo por flags, sin preguntas
 ./install.sh install --hugin=graphify                             # Hugin sobre el grafo de graphify
 ./install.sh install --yes --mimir=skip                           # sin instalar el MCP Mimisbrunnr
 ```
@@ -66,7 +66,6 @@ Probado en Linux.
 | --- | --- | --- |
 | `--mode` | `link`, `marketplace` | `link` |
 | `--munin` | `mimir`, `memory` | `mimir` |
-| `--bifrost` | `link`, `skill` | `link` |
 | `--hugin` | `plain`, `graphify` | `plain` |
 | `--mimir` | `install`, `skip` | `install` |
 | `--yes` | Sin preguntas; lo que falte toma su valor por defecto | — |
@@ -75,7 +74,7 @@ Un valor no válido aborta sin tocar nada. `./install.sh --help` muestra la ayud
 
 `--mimir` solo aplica con `--munin=mimir` y cuando `claude mcp get mimisbrunnr` falla. En modo interactivo se pregunta la última, después de Hugin. No se guarda en la config: es una acción puntual y la idempotencia la da `claude mcp get`.
 
-Reinstalar con las mismas opciones no cambia nada. Reinstalar con otras opciones las aplica y conserva el backup de `CLAUDE.md`.
+Reinstalar con las mismas opciones no cambia nada. Reinstalar con otras opciones las aplica.
 
 ### Modos de instalación
 
@@ -100,12 +99,9 @@ Si el MCP ya está registrado en la CLI no se clona, compila ni registra nada (l
 
 ### Bifröst
 
-| Opción | Efecto |
-| --- | --- |
-| `--bifrost=link` | `~/.claude/CLAUDE.md` → `bifrost/CLAUDE.md`. Bifröst orquesta todas las sesiones |
-| `--bifrost=skill` | Sin symlink global. Bifröst se carga con `/bifrost` cuando haga falta |
+Bifröst es una skill y solo se activa cuando escribes `/bifrost`; el instalador no toca `~/.claude/CLAUDE.md`. Sus instrucciones viven en `skills/bifrost/references/orchestrator.md`. La opción `--bifrost` ya no existe: si la pasas, el instalador avisa y la ignora.
 
-Si ya había un `~/.claude/CLAUDE.md` propio, se mueve a `~/.claude/CLAUDE.md.bak-nordic-<fecha>` y se restaura al pasar a `skill` o al desinstalar.
+**Migración desde versiones anteriores a 1.22.** `install`, `update` y `uninstall` retiran `~/.claude/CLAUDE.md` si es el symlink heredado al antiguo `bifrost/CLAUDE.md` (roto o no) y restauran el `CLAUDE_MD_BACKUP` de la config si ese archivo existe. Un `CLAUDE.md` que no apunta ahí queda intacto.
 
 ### Configuración
 
@@ -113,11 +109,9 @@ El instalador guarda las opciones en `~/.config/nordic-pantheon/config` (o `$XDG
 
 ```
 INSTALL_MODE=link
-BIFROST_MODE=link
 MUNIN_BACKEND=mimir
 HUGIN_BACKEND=plain
 GRAPHIFY_INSTALLED_BY=
-CLAUDE_MD_BACKUP=
 REPO_DIR=/ruta/al/repo
 VAR_ENABLED=on
 VAR_MINUTES=10
@@ -150,7 +144,7 @@ Sin instalación previa, pide ejecutar `install`. Tras `install` o `update`, abr
 ./install.sh uninstall --purge   # borra también ~/.claude/nordic-pantheon/
 ```
 
-Retira solo lo que apunta a este repo: el symlink de skills o el plugin y su marketplace, el symlink de `CLAUDE.md` (restaurando el backup) y la config. Si el instalador instaló `graphifyy`, lo desinstala (`uv tool uninstall graphifyy` o `pipx uninstall graphifyy`); si ya lo tenías, no lo toca. Los `graphify-out/` de tus repos tampoco, ni con `--purge`. Un `~/.claude/CLAUDE.md` ajeno queda intacto.
+Retira solo lo que apunta a este repo: el symlink de skills o el plugin y su marketplace, el symlink heredado de `CLAUDE.md` si aún existe (restaurando su backup) y la config. Si el instalador instaló `graphifyy`, lo desinstala (`uv tool uninstall graphifyy` o `pipx uninstall graphifyy`); si ya lo tenías, no lo toca. Los `graphify-out/` de tus repos tampoco, ni con `--purge`. Un `~/.claude/CLAUDE.md` ajeno queda intacto.
 
 `uninstall` (también con `--purge`) y pasar a `--munin=memory` no tocan Mimisbrunnr: ni el binario `~/.local/bin/mimisbrunnr`, ni el registro del MCP (no llaman a `claude mcp remove`), ni la base `${XDG_CONFIG_HOME:-~/.config}/mimisbrunnr/`, ni la caché del clon. Para retirarlos a mano:
 
@@ -209,7 +203,7 @@ effort: medium
 ---
 ```
 
-En modo `link` el cambio vale en la siguiente sesión; en modo `marketplace`, tras `./install.sh update`. `effort` admite `low`, `medium`, `high`, `xhigh` y `max`. Odín, Ullr, Sindri, Forseti y Hela corren en el hilo principal y también fijan ambos: su `model` rige hasta el final del turno y la sesión recupera el suyo con el siguiente mensaje del humano (tras Hela o Forseti, el resto del turno sigue con `sonnet`). Que el `effort` de una skill del hilo principal se arrastre más allá de la skill no está verificado: se asume que rige al menos mientras está activa. Bifröst global usa el modelo y el esfuerzo de la sesión; `/bifrost` fija `opus` y `medium`.
+En modo `link` el cambio vale en la siguiente sesión; en modo `marketplace`, tras `./install.sh update`. `effort` admite `low`, `medium`, `high`, `xhigh` y `max`. Odín, Ullr, Sindri, Forseti y Hela corren en el hilo principal y también fijan ambos: su `model` rige hasta el final del turno y la sesión recupera el suyo con el siguiente mensaje del humano (tras Hela o Forseti, el resto del turno sigue con `sonnet`). Que el `effort` de una skill del hilo principal se arrastre más allá de la skill no está verificado: se asume que rige al menos mientras está activa. `/bifrost` fija `opus` y `medium` para el turno en que se carga.
 
 **Escalada en cambios críticos.** Si un change, plan o PR toca autenticación o permisos, pagos o dinero, multi-tenant, migraciones de datos o criptografía, Bifröst te pregunta antes de cargar a Heimdall si subirlo a `xhigh` (con un sí, o si marcas el cambio como crítico, se lanza como subagente `opus`/`xhigh`). En una PR así, Tyr te pregunta si subir sus tres lentes a `high` (salvo `--auto`); `--critical` lo aplica sin preguntar.
 
@@ -395,7 +389,7 @@ Una escena es una vista temática que una tarea programada local mantiene al dí
 
 ## Evals
 
-`evals/` es una suite para `claude plugin eval` que comprueba reglas de comportamiento tras cambiar `bifrost/CLAUDE.md` o una skill. No mide la calidad del texto ni del código.
+`evals/` es una suite para `claude plugin eval` que comprueba reglas de comportamiento tras cambiar `skills/bifrost/references/orchestrator.md` o una skill. No mide la calidad del texto ni del código.
 
 | Caso | Regla que comprueba |
 | --- | --- |
@@ -565,6 +559,10 @@ Nuevo especialista Loki (`nordic-pantheon:loki`, subagente `opus`/`high`): solo 
 ## Changes in 1.21.0
 
 English for everything published and every new text in a repo: commit messages (local ones too), PR descriptions, issues, review comments and replies (Tyr, Sindri), documentation, OpenSpec artifacts, epic files, tests, and branch, change and epic names (descriptive of what the change does). The chat, questions, plan-mode plans and the Tyr and Sindri previews stay in the human's language. Tyr templates are now in English (`## ⚖️ Tyr review · {short sha}`, `## ⚖️ Tyr · PR too large`, HIGH/MEDIUM/LOW) and Bitbucket recognition still accepts the old Spanish titles. The external `atlassian-pr-generator` template is English too. Contract literals are unchanged. No breaking changes.
+
+## Changes in 1.22.0
+
+Bifröst is a skill only: `/bifrost` is the single way to activate it, and the model never loads it on its own (`disable-model-invocation: true`). The `--bifrost` installer option and the global `~/.claude/CLAUDE.md` symlink are removed, and `bifrost/CLAUDE.md` moved to `skills/bifrost/references/orchestrator.md`. The config no longer has `BIFROST_MODE` or `CLAUDE_MD_BACKUP`. Migration: `./install.sh install` or `update` removes the legacy symlink and restores the `CLAUDE.md` backup if there was one; `--bifrost=<value>` prints a warning and the install continues. Breaking change: sessions that relied on the global Bifröst now need `/bifrost`.
 
 ## Pruebas
 

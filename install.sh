@@ -11,7 +11,8 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 CLAUDE_DIR="$HOME/.claude"
 SKILLS_LINK="$CLAUDE_DIR/skills/$PLUGIN_NAME"
 CLAUDE_MD="$CLAUDE_DIR/CLAUDE.md"
-BIFROST_SRC="$REPO_DIR/bifrost/CLAUDE.md"
+# Ruta del symlink heredado (versiones <1.22): ya no existe en el repo.
+LEGACY_CLAUDE_MD_TARGET="$REPO_DIR/bifrost/CLAUDE.md"
 DATA_DIR="$CLAUDE_DIR/nordic-pantheon"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/nordic-pantheon"
 CONFIG_FILE="$CONFIG_DIR/config"
@@ -25,14 +26,12 @@ Uso: ./install.sh <subcomando> [flags]
 Subcomandos:
   install     Instala el panteón (pregunta lo que no llegue por flag)
   update      Deja visibles los cambios del repo según el modo instalado
-  uninstall   Retira lo que añadió install y restaura CLAUDE.md
+  uninstall   Retira lo que añadió install
 
 Flags:
   --mode=link|marketplace   link: symlink ~/.claude/skills/nordic-pantheon (por defecto)
                             marketplace: marketplace local + claude plugin install
   --munin=mimir|memory      Backend de Munin (por defecto mimir)
-  --bifrost=link|skill      link: ~/.claude/CLAUDE.md → bifrost/CLAUDE.md (por defecto)
-                            skill: solo /bifrost
   --hugin=plain|graphify    Backend de Hugin (por defecto plain)
                             plain: lee el código directamente
                             graphify: consulta el grafo de graphify; instala solo la CLI
@@ -49,7 +48,7 @@ Flags:
 
 Ejemplos:
   ./install.sh install --yes
-  ./install.sh install --mode=link --munin=memory --bifrost=skill
+  ./install.sh install --mode=link --munin=memory
   ./install.sh install --hugin=graphify
   ./install.sh install --yes --mimir=skip
   ./install.sh update
@@ -83,21 +82,18 @@ config_get() {
 }
 
 config_write() {
-  # $1 install_mode, $2 bifrost_mode, $3 munin_backend, $4 backup,
-  # $5 hugin_backend, $6 graphify_installed_by, $7 var_enabled,
-  # $8 var_minutes, $9 var_tool_calls
+  # $1 install_mode, $2 munin_backend, $3 hugin_backend,
+  # $4 graphify_installed_by, $5 var_enabled, $6 var_minutes, $7 var_tool_calls
   mkdir -p "$CONFIG_DIR"
   local tmp="$CONFIG_FILE.tmp.$$"
   {
     printf 'INSTALL_MODE=%s\n' "$1"
-    printf 'BIFROST_MODE=%s\n' "$2"
-    printf 'MUNIN_BACKEND=%s\n' "$3"
-    printf 'HUGIN_BACKEND=%s\n' "$5"
-    printf 'GRAPHIFY_INSTALLED_BY=%s\n' "$6"
-    printf 'VAR_ENABLED=%s\n' "$7"
-    printf 'VAR_MINUTES=%s\n' "$8"
-    printf 'VAR_TOOL_CALLS=%s\n' "$9"
-    printf 'CLAUDE_MD_BACKUP=%s\n' "$4"
+    printf 'MUNIN_BACKEND=%s\n' "$2"
+    printf 'HUGIN_BACKEND=%s\n' "$3"
+    printf 'GRAPHIFY_INSTALLED_BY=%s\n' "$4"
+    printf 'VAR_ENABLED=%s\n' "$5"
+    printf 'VAR_MINUTES=%s\n' "$6"
+    printf 'VAR_TOOL_CALLS=%s\n' "$7"
     printf 'REPO_DIR=%s\n' "$REPO_DIR"
   } >"$tmp"
   mv -f "$tmp" "$CONFIG_FILE"
@@ -132,7 +128,7 @@ for p in data:
 cache_matches_repo() {
   local cache="$1" d
   [ -n "$cache" ] && [ -d "$cache" ] || return 1
-  for d in skills bifrost; do
+  for d in skills; do
     diff -rq "$REPO_DIR/$d" "$cache/$d" >/dev/null 2>&1 || return 1
   done
 }
@@ -195,49 +191,39 @@ install_marketplace_mode() {
 
 # ---------------------------------------------------------------- bifröst
 
-# Variable global: ruta del backup vigente (se conserva entre ejecuciones).
-BACKUP=""
-
-bifrost_link() {
-  if links_to "$CLAUDE_MD" "$BIFROST_SRC"; then
-    info "~/.claude/CLAUDE.md ya apunta a Bifröst."
+# Migración heredada (<1.22): retira ~/.claude/CLAUDE.md si es un symlink al
+# antiguo bifrost/CLAUDE.md (roto o no) y restaura CLAUDE_MD_BACKUP si existe.
+# Cualquier otro CLAUDE.md se deja intacto. Debe correr antes de reescribir o
+# borrar la config.
+migrate_legacy_bifrost() {
+  [ -L "$CLAUDE_MD" ] || return 0
+  if [ "$(readlink -- "$CLAUDE_MD")" != "$LEGACY_CLAUDE_MD_TARGET" ] \
+     && ! links_to "$CLAUDE_MD" "$LEGACY_CLAUDE_MD_TARGET"; then
     return 0
   fi
-  mkdir -p "$CLAUDE_DIR"
-  if [ -e "$CLAUDE_MD" ] || [ -L "$CLAUDE_MD" ]; then
-    local bak
-    bak="$CLAUDE_MD.bak-nordic-$(date +%Y%m%d-%H%M%S)"
-    mv -- "$CLAUDE_MD" "$bak"
-    BACKUP="$bak"
-    info "Backup de ~/.claude/CLAUDE.md en $bak"
-  fi
-  ln -s "$BIFROST_SRC" "$CLAUDE_MD"
-  info "Creado ~/.claude/CLAUDE.md → $BIFROST_SRC"
-}
-
-# Retira el symlink de Bifröst (si es nuestro) y devuelve el backup.
-bifrost_unlink() {
-  if links_to "$CLAUDE_MD" "$BIFROST_SRC"; then
-    rm -f -- "$CLAUDE_MD"
-    info "Retirado el symlink ~/.claude/CLAUDE.md"
-  fi
-  if [ -n "$BACKUP" ]; then
-    if [ ! -e "$BACKUP" ] && [ ! -L "$BACKUP" ]; then
-      warn "el backup $BACKUP ya no existe; no hay nada que restaurar."
-      BACKUP=""
-    elif [ -e "$CLAUDE_MD" ] || [ -L "$CLAUDE_MD" ]; then
-      warn "~/.claude/CLAUDE.md existe y no es de Bifröst; dejo el backup en $BACKUP."
+  rm -f -- "$CLAUDE_MD"
+  info "Retirado el symlink heredado ~/.claude/CLAUDE.md (Bifröst ya solo se activa con /bifrost)."
+  local backup
+  backup="$(config_get CLAUDE_MD_BACKUP)"
+  if [ -n "$backup" ]; then
+    if [ -e "$backup" ] || [ -L "$backup" ]; then
+      mv -- "$backup" "$CLAUDE_MD"
+      info "Restaurado ~/.claude/CLAUDE.md desde $backup"
     else
-      mv -- "$BACKUP" "$CLAUDE_MD"
-      info "Restaurado ~/.claude/CLAUDE.md desde $BACKUP"
-      BACKUP=""
+      warn "el backup $backup ya no existe; no hay nada que restaurar."
     fi
+  fi
+  # Las claves heredadas ya no tienen sentido: se quitan de la config existente.
+  if [ -f "$CONFIG_FILE" ]; then
+    local tmp="$CONFIG_FILE.tmp.$$"
+    { grep -vE '^(BIFROST_MODE|CLAUDE_MD_BACKUP)=' "$CONFIG_FILE" || true; } >"$tmp"
+    mv -f "$tmp" "$CONFIG_FILE"
   fi
 }
 
 # ---------------------------------------------------------------- opciones
 
-MODE="" MUNIN="" BIFROST="" HUGIN="" MIMIR="" MIMIR_REGISTERED=0 YES=0 PURGE=0 SUBCMD=""
+MODE="" MUNIN="" HUGIN="" MIMIR="" MIMIR_REGISTERED=0 YES=0 PURGE=0 SUBCMD=""
 # Quién instaló graphifyy según la config (uv, pipx o vacío); lo cambia ensure_graphify.
 GRAPHIFY_BY=""
 
@@ -260,7 +246,7 @@ parse_args() {
     case "$arg" in
       --mode=*)    MODE="${arg#*=}";    validate mode "$MODE" link marketplace ;;
       --munin=*)   MUNIN="${arg#*=}";   validate munin "$MUNIN" mimir memory ;;
-      --bifrost=*) BIFROST="${arg#*=}"; validate bifrost "$BIFROST" link skill ;;
+      --bifrost=*) warn "la opción --bifrost ya no existe (Bifröst solo se activa con /bifrost); la ignoro." ;;
       --hugin=*)   HUGIN="${arg#*=}";   validate hugin "$HUGIN" plain graphify ;;
       --mimir=*)   MIMIR="${arg#*=}";   validate mimir "$MIMIR" install skip ;;
       --yes|-y)    YES=1 ;;
@@ -291,12 +277,11 @@ ask() {
 
 resolve_options() {
   if [ "$YES" = 1 ]; then
-    MODE="${MODE:-link}"; MUNIN="${MUNIN:-mimir}"; BIFROST="${BIFROST:-link}"; HUGIN="${HUGIN:-plain}"
+    MODE="${MODE:-link}"; MUNIN="${MUNIN:-mimir}"; HUGIN="${HUGIN:-plain}"
     MIMIR="${MIMIR:-install}"
   else
     [ -n "$MODE" ]    || MODE="$(ask mode "Modo de instalación" link link marketplace)"
     [ -n "$MUNIN" ]   || MUNIN="$(ask munin "Backend de Munin" mimir mimir memory)"
-    [ -n "$BIFROST" ] || BIFROST="$(ask bifrost "Bifröst global (link) o solo skill" link link skill)"
     [ -n "$HUGIN" ]   || HUGIN="$(ask hugin "Backend de Hugin" plain plain graphify)"
   fi
   # ¿Está ya el MCP en la CLI? Solo importa con Munin mimir.
@@ -496,7 +481,6 @@ cmd_install() {
   # Comprobación previa: abortar antes de tocar nada si la ruta es ajena.
   [ "$MODE" = link ] && check_skills_link_free
 
-  BACKUP="$(config_get CLAUDE_MD_BACKUP)"
   GRAPHIFY_BY="$(config_get GRAPHIFY_INSTALLED_BY)"
   # Vigilancia de Vár: se conserva lo que ya hubiera; por defecto on, 10 y 40.
   VAR_EN="$(config_get VAR_ENABLED)"; VAR_EN="${VAR_EN:-on}"
@@ -510,23 +494,20 @@ cmd_install() {
     install_marketplace_mode
   fi
 
-  if [ "$BIFROST" = link ]; then
-    bifrost_link
-  else
-    bifrost_unlink
-  fi
+  migrate_legacy_bifrost
 
   ensure_graphify
   ensure_mimisbrunnr
 
-  config_write "$MODE" "$BIFROST" "$MUNIN" "$BACKUP" "$HUGIN" "$GRAPHIFY_BY" "$VAR_EN" "$VAR_MIN" "$VAR_CALLS"
-  info "Config guardada en $CONFIG_FILE (modo $MODE, Munin $MUNIN, Bifröst $BIFROST, Hugin $HUGIN)."
+  config_write "$MODE" "$MUNIN" "$HUGIN" "$GRAPHIFY_BY" "$VAR_EN" "$VAR_MIN" "$VAR_CALLS"
+  info "Config guardada en $CONFIG_FILE (modo $MODE, Munin $MUNIN, Hugin $HUGIN)."
   remind_session
 }
 
 cmd_update() {
   [ -f "$CONFIG_FILE" ] || die "no hay instalación previa ($CONFIG_FILE no existe). Ejecuta ./install.sh install."
   local mode
+  migrate_legacy_bifrost
   mode="$(config_get INSTALL_MODE)"
   case "$mode" in
     link)
@@ -553,7 +534,6 @@ cmd_update() {
 }
 
 cmd_uninstall() {
-  BACKUP="$(config_get CLAUDE_MD_BACKUP)"
   GRAPHIFY_BY="$(config_get GRAPHIFY_INSTALLED_BY)"
   remove_skills_link
   if have_claude; then
@@ -561,7 +541,7 @@ cmd_uninstall() {
   else
     warn "no encuentro la CLI 'claude'; si el plugin estaba instalado por marketplace, retíralo a mano."
   fi
-  bifrost_unlink
+  migrate_legacy_bifrost
   remove_graphify "$GRAPHIFY_BY"
   if [ -f "$CONFIG_FILE" ]; then
     rm -f -- "$CONFIG_FILE"

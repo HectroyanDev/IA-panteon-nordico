@@ -51,7 +51,7 @@ case "${1:-} ${2:-} ${3:-}" in
     [ -n "$path" ] || { echo "marketplace $mp no encontrado" >&2; exit 1; }
     grep -qxF "$id" "$S/plugins.txt" || echo "$id" >>"$S/plugins.txt"
     c="$(cache_of "$id")"; rm -rf "$c"; mkdir -p "$c"
-    cp -R "$path/skills" "$path/bifrost" "$c/" ;;
+    cp -R "$path/skills" "$c/" ;;
   "plugin uninstall "*)
     grep -qxF "$3" "$S/plugins.txt" || { echo "no instalado" >&2; exit 1; }
     drop_line "$S/plugins.txt" "$3"; rm -rf "$(cache_of "$3")" ;;
