@@ -542,6 +542,7 @@ node --test tests/saga/*.test.mjs
 node --test tests/tyr/*.test.mjs
 node --test tests/sindri/*.test.mjs
 node --test tests/language/*.test.mjs
+node --test tests/scripts/*.test.mjs
 claude plugin validate .
 ```
 
