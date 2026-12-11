@@ -1,6 +1,6 @@
 # Modo `nightly`
 
-Revisa en lote las PRs que esperan la revisión del humano y deja un informe en Slack. Lo lanza una tarea programada local; también se puede lanzar a mano. No pregunta nada: si falta algo, lo dice en el informe o en la salida y sigue con lo demás.
+Revisa en lote las PRs que esperan la revisión del humano y deja un informe en Slack. Lo lanza una tarea programada local (se instala con `/tyr nightly install`, ver `references/install.md`); también se puede lanzar a mano. No pregunta nada: si falta algo, lo dice en el informe o en la salida y sigue con lo demás.
 
 ## Argumentos
 
