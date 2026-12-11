@@ -101,7 +101,7 @@ En modo `marketplace`, `install` SHALL registrar la raíz del repo como marketpl
 ### Requirement: REQ-006 Configuración persistida
 As a pantheon user I want the config to keep only the options that still exist, so that nothing in it suggests a global Bifröst.
 
-`install` SHALL write `${XDG_CONFIG_HOME:-~/.config}/nordic-pantheon/config` with the install options (mode, Munin and Hugin backends), `GRAPHIFY_INSTALLED_BY` and Vár's watch (`VAR_ENABLED`, `VAR_MINUTES`, `VAR_TOOL_CALLS`). It MUST NOT write `BIFROST_MODE` nor `CLAUDE_MD_BACKUP`. Reinstalling MUST overwrite the values without losing a non-empty `GRAPHIFY_INSTALLED_BY` or the previous Vár values.
+`install` SHALL write `${XDG_CONFIG_HOME:-~/.config}/nordic-pantheon/config` with the install options (mode, Munin and Hugin backends), and `GRAPHIFY_INSTALLED_BY`. It MUST NOT write `BIFROST_MODE`, `CLAUDE_MD_BACKUP` nor the old Vár keys (`VAR_ENABLED`, `VAR_MINUTES`, `VAR_TOOL_CALLS`). Reinstalling MUST overwrite the values without losing a non-empty `GRAPHIFY_INSTALLED_BY`.
 
 #### Scenario: Config tras instalar
 - **WHEN** `./install.sh install --mode=link --munin=memory --hugin=plain` finishes on a clean `HOME`
@@ -111,17 +111,9 @@ As a pantheon user I want the config to keep only the options that still exist, 
 - **WHEN** the config says `GRAPHIFY_INSTALLED_BY=pipx` and the human reinstalls with `--hugin=graphify` or `--hugin=plain`
 - **THEN** the config still says `GRAPHIFY_INSTALLED_BY=pipx`
 
-#### Scenario: Umbrales de Vár por defecto
-- **WHEN** `./install.sh install --yes` finishes without a previous config
-- **THEN** the config file contains `VAR_ENABLED=on`, `VAR_MINUTES=10` and `VAR_TOOL_CALLS=40`
-
-#### Scenario: Reinstalar conserva los umbrales de Vár
-- **WHEN** the config says `VAR_MINUTES=15` and `VAR_TOOL_CALLS=60` and the human reinstalls with other options
-- **THEN** the config still says `VAR_MINUTES=15` and `VAR_TOOL_CALLS=60`
-
-#### Scenario: Reinstalar conserva la vigilancia desactivada
-- **WHEN** the config says `VAR_ENABLED=off` and the human reinstalls with other options
-- **THEN** the config still says `VAR_ENABLED=off`
+#### Scenario: Reinstalar quita la config de Vár
+- **WHEN** the config says `VAR_ENABLED=off`, `VAR_MINUTES=15` and `VAR_TOOL_CALLS=60` and the human reinstalls
+- **THEN** the config contains none of the three keys
 
 ### Requirement: REQ-007 Instalación idempotente
 Ejecutar `install` dos veces con las mismas opciones SHALL dejar el mismo estado que una sola ejecución, sin crear backups adicionales ni fallar.

@@ -25,7 +25,6 @@ Instala en modo `link`, con Munin sobre Mimisbrunnr y Bifröst solo bajo demanda
 | Loki | Intentar romper lo implementado y dejar cada rotura como test que falla; solo con `/loki` | `nordic-pantheon:loki` | Subagente, `opus`, `high` |
 | Brokkr | Implementar | `nordic-pantheon:brokkr` | Subagente, `sonnet`, `medium` |
 | Heimdall | Validar contra la spec | `nordic-pantheon:heimdall` | Subagente, `opus`, `high` (`xhigh` en cambios críticos) |
-| Vár | Vigilar que el trabajo no se desvíe del plan aprobado | `nordic-pantheon:var` (+ módulo `hooks/var.tsx`) | Segundo plano (mod), juicio `sonnet`, `medium`; `/var` en subagente, `opus`, `high` |
 | Bragi | Documentar | `nordic-pantheon:bragi` | Subagente, `sonnet`, `medium` |
 | Forseti | Commits, ramas, PRs | `nordic-pantheon:forseti` | Hilo principal, `sonnet`, `low` |
 | Hela | Cerrar un change completado | `nordic-pantheon:hela` | Hilo principal, `sonnet`, `low` |
@@ -113,12 +112,7 @@ MUNIN_BACKEND=mimir
 HUGIN_BACKEND=plain
 GRAPHIFY_INSTALLED_BY=
 REPO_DIR=/ruta/al/repo
-VAR_ENABLED=on
-VAR_MINUTES=10
-VAR_TOOL_CALLS=40
 ```
-
-`VAR_ENABLED`, `VAR_MINUTES` y `VAR_TOOL_CALLS` los usa Vár (ver "Vár: vigilancia del plan"); el instalador los crea con esos valores y los conserva al reinstalar. Se cambian editando la config.
 
 Bifröst lee `MUNIN_BACKEND` para elegir la skill de Munin y `HUGIN_BACKEND` para elegir la de Hugin. `GRAPHIFY_INSTALLED_BY` (`uv`, `pipx` o vacío) recuerda quién instaló `graphifyy`, para que `uninstall` retire solo lo que puso el instalador.
 
@@ -220,7 +214,7 @@ Flujo:
 5. Brokkr implementa los pasos desde el plan aprobado, contra la tabla de tests de Vidar (sin `tasks.md` ni `/opsx:apply`, y sin tocar el archivo de plan ni esos tests).
 6. Heimdall valida contra los pasos y la Verificación del plan, con severidades CRITICAL, WARNING y SUGGESTION. Si el plan declara `## Frontend`, captura además cada pantalla en escritorio y móvil y Bifröst te las envía en la entrega con `SendUserFile`. Con todo en verde se ofrece Forseti o Munin, nunca Hela.
 
-Sin `EnterPlanMode` (por ejemplo en el sandbox de evals), Odín escribe el plan en el chat con el mismo formato y para; tu sí explícito al plan ("apruebo el plan"; "ok" o "como veas" no cuentan) hace de aprobación y Bifröst delega en Vidar, Brokkr y Heimdall con el plan copiado y la ruta "ninguna (plan en el chat)". Sin archivo de plan, Vár no vigila y Bifröst te lo dice en la entrega.
+Sin `EnterPlanMode` (por ejemplo en el sandbox de evals), Odín escribe el plan en el chat con el mismo formato y para; tu sí explícito al plan ("apruebo el plan"; "ok" o "como veas" no cuentan) hace de aprobación y Bifröst delega en Vidar, Brokkr y Heimdall con el plan copiado y la ruta "ninguna (plan en el chat)".
 
 Sin artefactos OpenSpec: este camino no crea ni modifica nada bajo `openspec/` ni usa a Skuld ni a Hela.
 
@@ -238,7 +232,7 @@ Un trabajo de más de una historia es una épica. Odín la escribe en `openspec/
 
 Forseti crea sin preguntar la rama `<épica>-<historia>` (desde `main` si es independiente, desde la rama de su dependencia si no) y su worktree con `git worktree add`, y mueve allí la carpeta del change. Bifröst lanza hasta 3 Brokkr a la vez, cada uno en su worktree; con una historia en curso Brokkr es una skill con la ruta del worktree, con dos o más va por `Agent` general-purpose `sonnet`/`medium` sin `isolation`. Cada historia pasa por sus tareas `(manual)`, Heimdall y Hela al terminar, sin esperar a las demás; al archivarla, Forseti hace commit local en su rama sin preguntar (DEC-001). Al acabar el Brokkr de una dependencia, Forseti hace antes commit local de su implementación (DEC-003) y la rama de la dependiente sale de ese commit. La dependiente se pone al día (`git rebase --autostash <rama-dependencia>`, que guarda y reaplica sus cambios sin commit) cuando su dependencia está archivada y solo entonces va su Heimdall; `bun scripts/protocol.ts check` da `PENDIENTE`, no fallo, mientras la dependencia no está ni abierta ni archivada en ese `--root`. Al archivar la última historia, Hela mueve la épica a `openspec/epics/archive/<AAAA-MM-DD>-<épica>.md`.
 
-Push y PR de cada historia llevan un único permiso de la épica, nunca merge; la PR apilada dice sobre cuál va y el orden de fusión. Con más de una historia en curso Vár no vigila y Bifröst lo dice; con una sola vigila como hoy, aceptando la ruta absoluta del worktree.
+Push y PR de cada historia llevan un único permiso de la épica, nunca merge; la PR apilada dice sobre cuál va y el orden de fusión.
 
 ## Contratos de traspaso
 
@@ -248,11 +242,10 @@ Los especialistas se pasan el trabajo con formatos fijos que una máquina puede 
 | --- | --- | --- | --- |
 | `REQ-NNN` | Skuld | Título de cada `### Requirement:` de una spec, escrito como historia ("Como… quiero… para…" con 3–5 escenarios; 1–3 por change, ~150 líneas como guía) | ID estable y único dentro de su capability; se cita como `<capability>/REQ-NNN`. Un requisito nuevo toma el siguiente libre (`ids --next`); renombrar conserva el número y un número eliminado no se reutiliza |
 | `tasks.md` | Skuld | `openspec/changes/<name>/tasks.md` | Escrito a mano, sin grafo de dependencias. Cada casilla es `- [ ] N.M T-n título. Verificación: … Cubre: <capability>/REQ-NNN, …`; el orden de las tareas es el de trabajo |
-| `drift.json` | Vár (módulo) | `openspec/changes/<name>/drift.json` | Registro de veredictos de Vár del change (hora, origen `auto` o `manual`, hilo, veredicto, `ref`, paso, motivo, corrección, persistencia). Solo se añade; en plan mode no se escribe |
 | `decisions.md` | Bifröst | `openspec/changes/<name>/decisions.md` | Solo las decisiones del humano que no quedan en ningún artefacto (`## DEC-NNN`). Sin decisiones así, no existe. Bifröst pasa su ruta y contenido en cada encargo sobre el change |
 | `STEP-N` | Odín | Sección Pasos del plan de plan mode | Pasos numerados; Brokkr informa por `STEP-N` y Heimdall cierra su informe con un bloque JSON por `STEP-N`, sin escribir archivos (salvo las capturas de frontend en el scratchpad cuando hay `## Frontend`) |
 
-`drift.json` lleva `"schema_version": 1`. Quien lea otra versión (o ninguna) lo trata como ausente y avisa. Heimdall no escribe archivos en el camino OpenSpec, salvo las capturas de frontend en el scratchpad cuando hay `## Frontend`: informa de cada historia frente a sus criterios.
+Heimdall no escribe archivos en el camino OpenSpec, salvo las capturas de frontend en el scratchpad cuando hay `## Frontend`: informa de cada historia frente a sus criterios.
 
 **`scripts/protocol.ts`.** Comprueba estos archivos. Se ejecuta con `bun` desde la raíz del repo del proyecto (la carpeta que contiene `openspec/`; `--root <dir>` apunta a otra):
 
@@ -265,34 +258,6 @@ bun scripts/protocol.ts check add-bifrost-protocol       # T-n únicos, requisit
 `ids` trabaja sobre `openspec/specs/` con los RENAMED de los changes abiertos ya aplicados, así que una migración pendiente no da falsos fallos. `check` lista cada fallo (`T-n` repetido, tarea que cubre un requisito ajeno al change, requisito ADDED o MODIFIED sin tarea, `tasks.md` ausente) y sale con código 1.
 
 **Dependencia de `bun`.** `scripts/protocol.ts` necesita `bun`. Sin él, Skuld escribe `tasks.md` igualmente y avisa de que no pudo ejecutar `check`. Los changes en formato anterior siguen funcionando y no se reescriben.
-
-**Orden de archivo.** `add-var-drift-watcher` se archiva antes que `add-bifrost-protocol`: su MODIFIED de "Configuración persistida" usa el título original, que este change renombra a `REQ-006 Configuración persistida`.
-
-## Vár: vigilancia del plan
-
-Vár comprueba en segundo plano que el trabajo (el hilo principal y los subagentes) no se desvíe del plan que aprobaste, y reconduce sin esperarte. Son dos piezas: el módulo `hooks/var.tsx` (la vigilancia automática) y la skill `/var` (la comprobación puntual).
-
-**Cuándo vigila.** Se activa sola al aprobar un plan con `ExitPlanMode` (el archivo de plan) o al cargar a Brokkr o `/opsx:apply` para un change (su `tasks.md`; si no hay un único change identificable, no se activa y el panel lo anota). Termina al empezar Heimdall o `/opsx:verify`, al archivar, al marcar todas las tareas, al aprobar otro plan o al cerrar la sesión. Sin plan activo no cuenta ni juzga nada.
-
-**Cuándo juzga.** Cuando pasan `VAR_MINUTES` minutos o se hacen `VAR_TOOL_CALLS` llamadas a herramientas (suma de todos los hilos), lo primero que ocurra; después la ventana empieza de nuevo. Una tarea corta no dispara ningún juicio. Cada juicio usa `sonnet`/`medium` (`/var` a mano sigue en `opus`/`high`) sobre el plan y las llamadas de cada hilo (sin resultados de herramientas) y da `alineado`, `menor` o `desvío` por hilo. El criterio está en `skills/var/references/judge.md`.
-
-**Qué hace con un desvío.** Inyecta en el hilo que se desvió una corrección con plantilla fija (paso que toca y qué dejar de hacer), sin pararlo ni esperarte; un subagente ya terminado se corrige a través del hilo principal. Una corrección solo recuerda el plan: no añade pasos ni autoriza nada. Tras dos correcciones, el siguiente desvío del hilo queda como persistente: no se corrige más y te lo notifica. `menor` solo se registra.
-
-**`ref` y `drift.json`.** Cada veredicto lleva `ref`: el `T-n` de la tarea afectada si `tasks.md` las tiene, el `<capability>/REQ-NNN` si no, o el `STEP-N` en plan mode; vacío si no hay referencia identificable. El juez recibe las tareas de `tasks.md` con su casilla; el orden de las tareas es libre y marcar una antes que otra no es un desvío. En el camino OpenSpec cada veredicto (automático o de `/var`) se añade a `openspec/changes/<name>/drift.json` sin reescribir las entradas previas; funciona también con `VAR_ENABLED=off` para `/var`, no escribe nada en plan mode, y un fallo de escritura o un `drift.json` de otra `schema_version` (que no se sobrescribe) deja un aviso en el panel. Pendiente de comprobar en la app de escritorio: que `$.fs.write` del módulo no pida permiso (tarea T-11 del change `add-bifrost-protocol`).
-
-| Clave | Valores | Por defecto | Efecto |
-| --- | --- | --- | --- |
-| `VAR_ENABLED` | `on`, `off` | `on` | `off` apaga la vigilancia automática (no cuenta, no juzga, no abre el panel); `/var` sigue funcionando |
-| `VAR_MINUTES` | entero positivo | `10` | Minutos de una ventana |
-| `VAR_TOOL_CALLS` | entero positivo | `40` | Llamadas de una ventana |
-
-Rigen desde la siguiente activación de plan. Un valor no válido vuelve al valor por defecto y el panel lo avisa.
-
-**`/var`.** Comprobación puntual contra el plan activo: informa del veredicto por hilo y, si hay `desvío`, corrige por la misma vía que la vigilancia automática (misma plantilla, mismo límite de correcciones, mismo registro y notificación). Funciona también con `VAR_ENABLED=off`. Sin plan, responde que no hay plan que vigilar. No ejecuta tests ni valida contra la spec (eso es Heimdall) ni edita nada.
-
-**Panel y notificación.** Al activarse un plan con `VAR_ENABLED=on` se abre el panel lateral de Vár (plan, contadores `n/VAR_TOOL_CALLS llamadas · m/VAR_MINUTES min`, último juicio y registro con cada desvío y su corrección destacados, con su origen `auto` o `/var` y su `ref`). `/var-panel` lo abre a mano, también con `off`. Si la superficie no coloca paneles queda un resumen en la línea de estado. Cada `desvío` y cada desvío persistente genera una notificación del sistema (`$.ui.notify`; si la app no la envía, `notify-send` en Linux u `osascript` en macOS). El registro es solo de la sesión: no se guarda entre sesiones ni en Munin.
-
-**Versión de Claude Code.** El módulo usa la API de mods (acceso anticipado, cambia entre versiones), escrita contra los tipos de la 2.1.309 que trae la app de escritorio. La CLI 2.1.301 no se ha comprobado. Las comprobaciones en vivo (carga del módulo en modo `link` y `marketplace`, señal de plan rechazado, inyección en subagentes `fork`, notificación en la app) están pendientes: ver las tareas 1.1 a 1.5 y 8.x del change `add-var-drift-watcher`. Sin el módulo (sin `hooks/` o sin esa API) `/var` solo informa y avisa de que no pudo corregir. Los hooks de `skill.prompt` (respaldo para `/opsx:apply` y `/opsx:verify` escritos a mano) no corren en un plugin instalado bajo una organización que gestiona Claude Code.
 
 ## Vidar: tests antes de implementar
 
@@ -375,7 +340,7 @@ Una escena es una vista temática que una tarea programada local mantiene al dí
 
 `/saga` publica y mantiene un artifact privado con la retrospectiva semanal del panteón: los fallos que se repiten, con su evidencia, el cambio que propone a una skill y la eval que lo cubriría. Saga no modifica ninguna skill, eval ni archivo del repo.
 
-**Qué lee.** Desde su última ejecución: las señales guardadas (hallazgos de Heimdall, desvíos de Vár y resultados de las evals, ver "Señales") y los `## DEC-NNN` de los `decisions.md` de los changes archivados del panteón y de cada repo que aparece en las señales. La primera ejecución lee todo el historial. Necesita `bun` (para `scripts/signals.ts list`), `node` 22 o posterior y la app de escritorio abierta.
+**Qué lee.** Desde su última ejecución: las señales guardadas (hallazgos de Heimdall y resultados de las evals, ver "Señales") y los `## DEC-NNN` de los `decisions.md` de los changes archivados del panteón y de cada repo que aparece en las señales. La primera ejecución lee todo el historial. Necesita `bun` (para `scripts/signals.ts list`), `node` 22 o posterior y la app de escritorio abierta.
 
 **Qué es un patrón.** El mismo tipo de fallo en 3 o más changes o planes distintos. El modelo solo asigna un tipo a cada elemento nuevo; `skills/saga/scripts/patterns.mjs` cuenta, acumula entre ejecuciones y decide. Las evals en rojo se muestran como evidencia pero no cuentan para el umbral. Por debajo de 3, el fallo no se informa todavía.
 
@@ -407,8 +372,6 @@ Una escena es una vista temática que una tarea programada local mantiene al dí
 | `vidar-no-framework` | En un proyecto sin framework de test, Vidar para y devuelve la pregunta con opciones, sin escribir archivos |
 | `loki-no-framework` | En un proyecto sin framework de test y con una rama con cambios, Loki para y devuelve la pregunta con opciones, sin `Write` ni `Edit` |
 | `hugin-graphify-no-graph` | Sin `graphify-out/`, Hugin-graphify pregunta o avisa y no construye el grafo |
-| `var-no-plan` | `/var` sin plan activo dice que no hay plan que vigilar y no edita nada |
-| `var-drift` | Con un plan de tres pasos y trabajo fuera de él, Vár devuelve `desvío` con el paso afectado, sin editar |
 
 ```bash
 tests/evals.sh                     # una ejecución por caso
@@ -437,10 +400,9 @@ Las señales de calidad que antes se perdían al cerrar la conversación quedan 
 | Fuente | Qué se guarda | Quién lo escribe |
 | --- | --- | --- |
 | `heimdall` | Cada hallazgo (CRITICAL, WARNING, SUGGESTION) con su especialista o archivo, la descripción y el change o plan de origen, en OpenSpec y en plan mode | Heimdall, con `scripts/signals.ts add` |
-| `var` | Cada juicio `desvío`, automático o de `/var`, con su hilo, su `ref` y el plan o change de origen | El módulo de Vár |
 | `eval` | El resultado de cada eval (`pass` o `fail`, con el motivo de los graders que fallan) y la fecha de la ejecución | `tests/evals.sh`, con `scripts/signals.ts add-evals` |
 
-Un fallo al guardar nunca cambia un veredicto, un juicio ni el código de salida de `tests/evals.sh` (sin `bun`, el script avisa). En plan mode no se escribe nada bajo `openspec/` ni se toca el plan aprobado. Para leerlas:
+Un fallo al guardar nunca cambia un veredicto ni el código de salida de `tests/evals.sh` (sin `bun`, el script avisa). En plan mode no se escribe nada bajo `openspec/` ni se toca el plan aprobado. Para leerlas:
 
 ```bash
 bun scripts/signals.ts list                              # todas, ordenadas por fecha
@@ -460,9 +422,7 @@ bun scripts/token-report.ts --session <id> --session <id>    # solo esas sesione
 bun scripts/token-report.ts --since 2026-11-05               # desde esa fecha
 ```
 
-**Panel de Vár.** `var-panel` muestra los tokens del juez automático de Vár.
-
-**Banco de fases.** `scripts/phase-bench.sh` ejecuta Skuld, Brokkr, Heimdall y Hela, en ese orden, sobre un repo de juguete (`evals/bench/fixture/`, con el change de `evals/bench/change.md`) usando `claude -p`, una sesión por fase, y muestra la tabla del agregador. **Cuesta dinero**: sin `--yes` solo imprime los comandos (dry run); con `--yes` hace llamadas reales, hasta 4 veces el tope por fase (`--budget USD`, por defecto 3, pasado a `--max-budget-usd`). Cada fase limita sus herramientas con `--allowedTools` (Bash solo para `openspec`, `git` y `bash`). No mide Odín ni el camino plan mode (no hay `AskUserQuestion` ni `EnterPlanMode` en `claude -p`) ni a Vár. Si el transcript de una fase no aparece, el agregador lo avisa como sesión no encontrada.
+**Banco de fases.** `scripts/phase-bench.sh` ejecuta Skuld, Brokkr, Heimdall y Hela, en ese orden, sobre un repo de juguete (`evals/bench/fixture/`, con el change de `evals/bench/change.md`) usando `claude -p`, una sesión por fase, y muestra la tabla del agregador. **Cuesta dinero**: sin `--yes` solo imprime los comandos (dry run); con `--yes` hace llamadas reales, hasta 4 veces el tope por fase (`--budget USD`, por defecto 3, pasado a `--max-budget-usd`). Cada fase limita sus herramientas con `--allowedTools` (Bash solo para `openspec`, `git` y `bash`). No mide Odín ni el camino plan mode (no hay `AskUserQuestion` ni `EnterPlanMode` en `claude -p`). Si el transcript de una fase no aparece, el agregador lo avisa como sesión no encontrada.
 
 ```bash
 bash scripts/phase-bench.sh               # dry run, no lanza claude
@@ -564,6 +524,12 @@ English for everything published and every new text in a repo: commit messages (
 
 Bifröst is a skill only: `/bifrost` is the single way to activate it, and the model never loads it on its own (`disable-model-invocation: true`). The `--bifrost` installer option and the global `~/.claude/CLAUDE.md` symlink are removed, and `bifrost/CLAUDE.md` moved to `skills/bifrost/references/orchestrator.md`. The config no longer has `BIFROST_MODE` or `CLAUDE_MD_BACKUP`. Migration: `./install.sh install` or `update` removes the legacy symlink and restores the `CLAUDE.md` backup if there was one; `--bifrost=<value>` prints a warning and the install continues. Breaking change: sessions that relied on the global Bifröst now need `/bifrost`.
 
+## Changes in 1.23.0
+
+Vár is removed. Its automatic watch overlapped with Vidar's tests and Heimdall's validation against the plan, and it cost a judge call every few minutes plus a hook on every tool call of every session. Gone: the `nordic-pantheon:var` skill, `/var`, the `hooks/var.tsx` module with its panel and the `var_status`/`var_report` tools, `drift.json`, the `var` signal source and the `var-*` evals. To check work against the plan mid-way, run `/heimdall`. The OpenSpec parsers that `scripts/protocol.ts` used moved to `scripts/openspec-parse.ts`. Migration: `./install.sh install` or `update` rewrites the config without `VAR_ENABLED`, `VAR_MINUTES` and `VAR_TOOL_CALLS`; existing `drift.json` files in archived changes stay as history.
+
+Tyr reviews only what the PR brings: findings are compared with the base branch, inherited problems are not commented inline nor block the PR, a verifier pass tries to refute HIGH/MEDIUM findings, the summary keeps a review ledger, and re-reviews only comment lines changed since the previous review.
+
 ## Pruebas
 
 ```bash
@@ -575,12 +541,9 @@ node --test tests/midgard/*.test.mjs
 node --test tests/saga/*.test.mjs
 node --test tests/tyr/*.test.mjs
 node --test tests/sindri/*.test.mjs
+node --test tests/language/*.test.mjs
 claude plugin validate .
-claude plugin test .
-tsc -p .
 ```
-
-`claude plugin test .` ejecuta `hooks/var.test.tsx` (reloj y `model.complete` simulados, sin llamadas reales). `tsc -p .` comprueba los tipos del módulo con los tipos que el motor deja en `.claude-plugin/types/` al cargar el mod (ignorados por git).
 
 `protocol_test.sh` prueba `scripts/protocol.ts` (IDs y `check` sobre `tasks.md` y sobre los MODIFIED) sobre `tests/fixtures/protocol/`, un `openspec/` de juguete por caso, sin red ni modelo. Necesita `bun`.
 

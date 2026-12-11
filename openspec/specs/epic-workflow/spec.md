@@ -47,10 +47,6 @@ Como humano quiero que las historias independientes se implementen a la vez y ca
 - **WHEN** se archiva la dependencia de una historia ya implementada
 - **THEN** la dependiente se pone al día con ese archivo antes de su Heimdall, y `bun scripts/protocol.ts check` no falla por el orden de archivo
 
-#### Scenario: Vár con varias en curso
-- **WHEN** hay más de una historia en implementación
-- **THEN** Vár no vigila y Bifröst lo dice en su entrega; con una sola, Vár vigila como hoy
-
 ### Requirement: REQ-003 Una rama y una PR por historia
 Como humano quiero una rama y una PR por historia para revisar y fusionar cada una por separado. Forseti MUST crear la rama y el worktree de cada historia sin preguntar, MUST hacer commit local al acabar Brokkr si otra historia depende de ella y al archivarla, y MUST pedir un único permiso de la épica para push y PR, nunca para merge.
 

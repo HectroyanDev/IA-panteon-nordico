@@ -19,10 +19,9 @@ Guía de consulta para el día a día: cómo decide Bifröst, qué hace cada esp
 5. [Camino OpenSpec](#5-camino-openspec)
 6. [Anti-waterfall](#6-anti-waterfall)
 7. [Cómo se comunican los especialistas](#7-cómo-se-comunican-los-especialistas)
-8. [Vár: vigilancia del plan](#8-vár-vigilancia-del-plan)
-9. [Normas que vas a notar](#9-normas-que-vas-a-notar)
-10. [Tu primer día](#10-tu-primer-día)
-11. [Configuración](#11-configuración)
+8. [Normas que vas a notar](#8-normas-que-vas-a-notar)
+9. [Tu primer día](#9-tu-primer-día)
+10. [Configuración](#10-configuración)
 
 ## 1. Qué es Bifröst
 
@@ -48,7 +47,6 @@ Bifröst solo se activa en la sesión donde escribes `/bifrost`; la opción `--b
 | Skuld | Planifica un change OpenSpec | Subagente |
 | Brokkr | Implementa | Subagente |
 | Heimdall | Valida contra la spec o el plan | Subagente |
-| Vár | Vigila que no te desvíes del plan | Segundo plano; `/var` en subagente |
 | Bragi | Documenta | Subagente |
 | Forseti | Commits, ramas, PRs | Hilo principal |
 | Hela | Archiva un change completado | Hilo principal |
@@ -74,7 +72,7 @@ Elige un **subconjunto** de especialistas, nunca el stack completo por defecto.
 | Cambio pequeño sin comportamiento nuevo (ajuste, refactor, arreglo) | Plan mode (sección 4) |
 | Change sustancial con requisitos confirmados | OpenSpec: Skuld y siguientes (sección 5) |
 | Tasks listos, implementar | Brokkr |
-| "¿Vamos según el plan?" | Vár (`/var`) |
+| "¿Vamos según el plan?" | Heimdall (`/heimdall`) contra el plan o el change en curso |
 | "¿Cumple la spec?" | Heimdall; si pasa, ofrece Hela |
 | Revisar una PR (URL) | Tyr |
 | Documentar | Bragi |
@@ -158,23 +156,7 @@ Con eso, Bifröst puede combinarlos de dos maneras:
 - **Encargos acotados**: cada especialista recibe lo que necesita y nada más.
 - **Preguntas que no se pierden**: toda duda sube a Bifröst y llega a ti por un único canal (`AskUserQuestion`).
 
-## 8. Vár: vigilancia del plan
-
-Vár comprueba en segundo plano que el trabajo no se desvíe del plan que aprobaste.
-
-| Aspecto | Qué hace |
-| --- | --- |
-| Activación | Sola, al aprobar un plan con `ExitPlanMode` o al implementar un change OpenSpec (Brokkr o `/opsx:apply`). No se invoca |
-| Cuándo juzga | Cada `VAR_MINUTES` minutos o `VAR_TOOL_CALLS` llamadas, lo primero que ocurra |
-| Si hay desvío | Inyecta una corrección en el hilo desviado, sin pararlo ni esperarte |
-| Qué es una corrección | **Solo recuerda el plan.** No añade pasos ni es permiso tuyo. Lo que el plan no cubre se pregunta igual |
-| Desvío persistente | Tras dos correcciones, deja de corregir y te notifica. Bifröst lo lleva a la entrega |
-| `/var` | Comprobación puntual: veredicto por hilo (`alineado`, `menor`, `desvío`) y corrige si hay desvío |
-| Apagarlo | `VAR_ENABLED=off` en la config. Con `off`, `/var` sigue funcionando |
-
-Vár no valida contra la spec ni ejecuta tests: eso es Heimdall. Detalle, panel y límites de versión: [Vár en el README](README.md#vár-vigilancia-del-plan).
-
-## 9. Normas que vas a notar
+## 8. Normas que vas a notar
 
 | Qué verás | Por qué |
 | --- | --- |
@@ -184,7 +166,7 @@ Vár no valida contra la spec ni ejecuta tests: eso es Heimdall. Detalle, panel 
 | **Commits convencionales** con el trailer `Co-Authored-By` | La coautoría de IA se declara, no se oculta |
 | **Nunca push ni PR** sin que lo pidas | Forseti pide permiso explícito antes de actuar |
 | **Revisión en contexto fresco** antes de commit, push o PR con código no trivial | Una segunda lectura sin el sesgo de quien lo escribió |
-| Responde **en tu idioma** | Contesta en el idioma en que le escribes. Los veredictos de Vár (`alineado`, `menor`, `desvío`) son literales fijos |
+| Responde **en tu idioma** | Contesta en el idioma en que le escribes |
 | Entregas **didácticas** | Qué se hizo y por qué, qué hizo cada especialista, qué conceptos entran en juego, qué queda |
 | Sin tropos de IA | Tampoco en lo que se publica (commits, PRs, comentarios, docs) |
 
@@ -192,14 +174,14 @@ Vár no valida contra la spec ni ejecuta tests: eso es Heimdall. Detalle, panel 
 
 Reglas completas: [`skills/_shared/communication.md`](skills/_shared/communication.md).
 
-## 10. Tu primer día
+## 9. Tu primer día
 
 ### Cómo pedir cosas
 
 | Forma | Cuándo usarla |
 | --- | --- |
 | **Lenguaje natural** | Tras `/bifrost`, Bifröst clasifica y elige especialista |
-| **Invocar un especialista** | Cuando ya sabes cuál quieres: `/odin`, `/hugin`, `/munin-mimir` o `/munin-memory`, `/brokkr`, `/heimdall`, `/bragi`, `/forseti`, `/hela`, `/tyr <url PR>`, `/var` |
+| **Invocar un especialista** | Cuando ya sabes cuál quieres: `/odin`, `/hugin`, `/munin-mimir` o `/munin-memory`, `/brokkr`, `/heimdall`, `/bragi`, `/forseti`, `/hela`, `/tyr <url PR>` |
 | **Fase OpenSpec** | `/opsx:propose`, `/opsx:apply`, `/opsx:verify`, `/opsx:archive` |
 | **`/bifrost`** | Activa a Bifröst en la sesión; es la única forma de activarlo |
 
@@ -224,7 +206,7 @@ Reglas completas: [`skills/_shared/communication.md`](skills/_shared/communicati
 
 Una escena es una página privada que una tarea programada de la app de escritorio mantiene al día, siempre en el mismo enlace. Midgard (`/midgard`) es la primera: la escribes una vez, te da el enlace y se refresca a las 08:00 y a las 14:00 de lunes a viernes con la app abierta. Solo lee de Jira, GitHub y Bitbucket y solo avisa de lo que no cuadra; nunca cambia un ticket ni una PR. Detalles, estado y cómo pausarla: [Escenas en el README](README.md#escenas).
 
-## 11. Configuración
+## 10. Configuración
 
 Las opciones del instalador se guardan en `~/.config/nordic-pantheon/config` (o `$XDG_CONFIG_HOME/nordic-pantheon/config`). Bifröst la lee para decidir.
 
@@ -232,7 +214,6 @@ Las opciones del instalador se guardan en `~/.config/nordic-pantheon/config` (o 
 | --- | --- |
 | `MUNIN_BACKEND` | `mimir` o `memory`: qué skill de Munin usa Bifröst. Ver [Cambiar el backend de Munin](README.md#cambiar-el-backend-de-munin) |
 | `HUGIN_BACKEND` | `plain` o `graphify`: qué skill de Hugin usa Bifröst. Ver [Cambiar el backend de Hugin](README.md#cambiar-el-backend-de-hugin) |
-| `VAR_ENABLED` | `on` u `off`: vigilancia automática de Vár (`VAR_MINUTES` y `VAR_TOOL_CALLS` ajustan la ventana). Ver [Vár](README.md#vár-vigilancia-del-plan) |
 | `REPO_DIR` | Ruta del repo del plugin; Bifröst la usa para localizar `skills/_shared/communication.md` |
 
 Lista completa de claves y valores por defecto: [Configuración en el README](README.md#configuración). Para cambiar el modelo de un especialista: [README](README.md#cambiar-el-modelo-de-un-especialista).

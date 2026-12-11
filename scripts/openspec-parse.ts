@@ -1,10 +1,7 @@
-// Funciones puras del protocolo de traspaso (change add-bifrost-protocol): las
-// tareas de `tasks.md` (`T-n`, casilla, título, requisitos que cubre) y los
-// títulos de requisitos de un delta. Sin `$` ni `fs`: las usan el módulo de Vár
-// y `scripts/protocol.ts` (bun importa TypeScript directamente).
-
-/** Versión de esquema de `drift.json`. */
-export const SCHEMA_VERSION = 1
+// Pure parsers for the handoff protocol (change add-bifrost-protocol): the tasks
+// of `tasks.md` (`T-n`, checkbox, title, requirements it covers) and the
+// requirement titles of a delta. No `$` or `fs`: used by `scripts/protocol.ts`
+// (bun imports TypeScript directly).
 
 // ---------------------------------------------------------------- tasks.md
 
@@ -39,9 +36,6 @@ export function parseTasks(text: string): Task[] {
 }
 
 /** Lista de tareas para el juez: id, casilla y título. */
-export function describeTasks(tasks: Task[]): string {
-  return tasks.map(t => `- ${t.id} [${t.checked ? 'x' : ' '}] ${t.title.replace(/\s+/g, ' ').slice(0, 160)}`).join('\n')
-}
 
 // ---------------------------------------------------------------- requisitos de un delta
 

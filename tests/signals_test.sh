@@ -45,8 +45,8 @@ run list; rc_is 0
 end_case
 
 case_ "add: un array de varias señales, de fuentes distintas"
-add "[$VALID,{\"source\":\"var\",\"origin\":{\"kind\":\"plan\",\"id\":\"/p/plan.md\"},\"severity\":\"desvío\",\"description\":\"fuera del plan\"}]"
-rc_is 0; count_is heimdall 1; count_is var 1
+add "[$VALID,{\"source\":\"eval\",\"origin\":{\"kind\":\"eval-run\",\"id\":\"run-1\"},\"severity\":\"fail\",\"description\":\"caso en rojo\"}]"
+rc_is 0; count_is heimdall 1; count_is eval 1
 end_case
 
 case_ "add: sin description se rechaza con salida 1 y no escribe"
@@ -56,10 +56,11 @@ end_case
 
 case_ "add: fuente, origen y severidad inválidos se rechazan"
 add '{"source":"otra","origin":{"kind":"change","id":"a"},"severity":"WARNING","description":"d"}'; rc_is 1
-add '{"source":"var","origin":{"kind":"change"},"severity":"WARNING","description":"d"}'; rc_is 1
-add '{"source":"var","origin":{"kind":"change","id":"a"},"severity":"grave","description":"d"}'; rc_is 1
+add '{"source":"var","origin":{"kind":"plan","id":"p"},"severity":"desvío","description":"d"}'; rc_is 1
+add '{"source":"heimdall","origin":{"kind":"change"},"severity":"WARNING","description":"d"}'; rc_is 1
+add '{"source":"heimdall","origin":{"kind":"change","id":"a"},"severity":"grave","description":"d"}'; rc_is 1
 add 'no es json'; rc_is 1
-count_is var 0
+count_is var 0; count_is heimdall 0
 end_case
 
 case_ "add: un lote con una señal inválida guarda las válidas y sale con 1"

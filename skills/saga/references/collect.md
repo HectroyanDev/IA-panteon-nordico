@@ -10,7 +10,7 @@ La ventana empieza en `lastRunAt` de `scene.json` (primera ejecución: sin lími
 
 | Fuente | Comando | Contenido |
 | --- | --- | --- |
-| `signals` | `bun "<REPO_DIR>/scripts/signals.ts" list [--since <DESDE>] > <ESTADO>/signals.raw.json` y `patterns.mjs signals --in … --out …` | Hallazgos de Heimdall, desvíos de Vár y resultados de evals del almacén `${XDG_STATE_HOME:-$HOME/.local/state}/nordic-pantheon/signals/` |
+| `signals` | `bun "<REPO_DIR>/scripts/signals.ts" list [--since <DESDE>] > <ESTADO>/signals.raw.json` y `patterns.mjs signals --in … --out …` | Hallazgos de Heimdall y resultados de evals del almacén `${XDG_STATE_HOME:-$HOME/.local/state}/nordic-pantheon/signals/` |
 | `decisions` | `patterns.mjs decisions --repo <dir>… [--since <lastRunAt>] --out …` | Cada `## DEC-NNN` de `openspec/changes/archive/<AAAA-MM-DD>-<change>/decisions.md` con fecha de carpeta igual o posterior a la de `lastRunAt` |
 
 Repos de `decisions`: `<REPO_DIR>` y cada `repo` distinto que aparezca en las señales leídas (los `repo` que ya no existan se saltan solos). Lee la lista de repos del `signals.raw.json`.

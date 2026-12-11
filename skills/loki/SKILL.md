@@ -34,9 +34,8 @@ Do not use for: validating against the spec (Heimdall), writing tests from the s
 | Situation | Action |
 | --- | --- |
 | `/loki <change>` | Target: `openspec/changes/<change>/` (or its folder in `archive/`) |
-| `/loki` and `mcp__nordic-pantheon__var_status` reports a plan in `activo` | Target: that plan and the branch diff |
-| `/loki` with no change and no active plan | Target: `git diff main...HEAD` plus uncommitted changes |
-| `var_status` not available | Go to the branch diff and say so |
+| `/loki` and the brief carries an approved plan in progress (path or text, from Bifröst) | Target: that plan and the branch diff |
+| `/loki` with no change and no plan in the brief | Target: `git diff main...HEAD` plus uncommitted changes |
 | Change does not exist, or the diff is empty | Say it and STOP |
 | No recognizable test framework | STOP, write nothing, return the question with options to Bifröst |
 | A test fails for a setup error | Fix the test; if it cannot be made to fail for the attacked cause, report it as a suspicion |
