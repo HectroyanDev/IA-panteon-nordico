@@ -124,8 +124,10 @@ test("STEP-8: Vidar keeps its status literals", () => {
   for (const lit of ["rojo", "ya en verde", "sin test"]) assert.ok(t.includes(lit), lit);
 });
 
-test("STEP-9: plugin version is 1.22.0", () => {
-  assert.equal(JSON.parse(read(".claude-plugin/plugin.json")).version, "1.22.0");
+test("STEP-9: plugin version is semver and has its README changelog entry", () => {
+  const v = JSON.parse(read(".claude-plugin/plugin.json")).version;
+  assert.match(v, /^\d+\.\d+\.\d+$/);
+  assert.match(read("README.md"), new RegExp(`^## Changes in ${v.replace(/\./g, "\\.")}$`, "m"));
 });
 
 test("STEP-9: README has a 1.21.0 changelog entry", () => {

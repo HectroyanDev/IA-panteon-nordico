@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Recoge las PRs propias de GitHub con `gh` (solo lectura) y escribe el sobre de la fuente `github`.
 // Uso: node collect-github.mjs --out <archivo> --since <YYYY-MM-DD>
+import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -158,6 +159,6 @@ function main(argv) {
   process.stdout.write(`${JSON.stringify({ out: args.out, ok: env.ok, error: env.error ?? null, prs: env.ok ? env.data.prs.length : 0 })}\n`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(path.resolve(process.argv[1]))) {
   try { main(process.argv.slice(2)); } catch (err) { process.stderr.write(`${err.message}\n`); process.exit(1); }
 }

@@ -99,6 +99,6 @@ function main(argv) {
   process.stdout.write(`${JSON.stringify({ todo: plan.todo.length, deferred: plan.deferred.length, skipped: plan.skipped.length })}\n`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(path.resolve(process.argv[1]))) {
   try { main(process.argv.slice(2)); } catch (err) { process.stderr.write(`${err.message}\n`); process.exit(1); }
 }

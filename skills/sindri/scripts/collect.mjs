@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Recoge con `gh` (solo lectura) lo que una ronda de revisión de Sindri necesita de una PR propia de GitHub y lo escribe como JSON.
 // Uso: node collect.mjs <url PR | número> [--repo <owner/repo>]
+import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -157,6 +158,6 @@ function main(argv) {
   if (!env.ok) process.exit(1);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(path.resolve(process.argv[1]))) {
   try { main(process.argv.slice(2)); } catch (err) { process.stderr.write(`${err.message}\n`); process.exit(1); }
 }
