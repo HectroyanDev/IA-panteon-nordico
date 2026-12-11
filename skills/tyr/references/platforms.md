@@ -6,10 +6,13 @@ URL: `https://github.com/{owner}/{repo}/pull/{n}`.
 
 | Paso | Comando |
 | --- | --- |
-| Metadatos | `gh pr view {url} --json number,title,body,headRefName,baseRefName,headRefOid,author,url` |
+| Metadatos | `gh pr view {url} --json number,title,body,headRefName,baseRefName,headRefOid,baseRefOid,author,url` |
 | Usuario actual | `gh api user -q .login` |
 | Diff | `gh pr diff {url}` (unified, lado nuevo = `+`) |
 | Archivo en head | `gh api "repos/{owner}/{repo}/contents/{path}?ref={sha}" -H "Accept: application/vnd.github.raw"` |
+| Archivo en base | El mismo comando con `ref={baseRefOid}`; un 404 significa que el archivo es nuevo en la PR |
+| Diff desde la última revisión | `gh api "repos/{owner}/{repo}/compare/{sha anterior}...{headRefOid}" -H "Accept: application/vnd.github.diff"`. Antes, `gh api "repos/{owner}/{repo}/compare/{sha anterior}...{headRefOid}" -q .status`: si no es `ahead` (p. ej. `diverged` tras un force-push) o falla, usa el mapa completo |
+| Comentarios generales (resumen y ledger anteriores) | `gh api repos/{owner}/{repo}/pulls/{n}/reviews --paginate` (cuerpo de cada revisión) y `gh api repos/{owner}/{repo}/issues/{n}/comments --paginate` |
 | Comentarios inline | `gh api repos/{owner}/{repo}/pulls/{n}/comments --paginate` (`id`, `path`, `line`, `original_line`, `commit_id`, `body`, `in_reply_to_id`) |
 | Hilos (para resolver) | GraphQL `repository.pullRequest(number).reviewThreads(first:100){nodes{id isResolved isOutdated comments(first:1){nodes{databaseId}}}}` |
 | Responder en hilo | `gh api repos/{owner}/{repo}/pulls/{n}/comments/{id}/replies -f body=@-` |
@@ -58,5 +61,7 @@ Usa solo nombres devueltos por `discover`. Estos existen hoy:
 - Pasa `cloudId` (de `getAccessibleAtlassianResources`) si la herramienta lo exige.
 - Bitbucket no tiene bloques `suggestion`: el fix va como bloque de código normal.
 - Contenido de un archivo en head: `discover` "get file source from bitbucket repository"; si no hay operación, usa un checkout local con `git fetch origin {rama} && git show {sha}:{path}`.
+- Contenido en base: lo mismo con el hash de `destination.commit.hash` de `getBitbucketRepoPullRequest` (o `git show {hash base}:{path}`). Si el archivo no existe en base, es nuevo en la PR.
+- Diff desde la última revisión: `discover` "diff between two commits bitbucket repository"; con checkout local, `git diff {sha anterior} {sha head}` tras `git fetch`. Si no hay operación, el SHA anterior no está o no es ancestro del head (`git merge-base --is-ancestor`), usa el mapa completo.
 - Cambio de veredicto: si Tyr pidió cambios antes y ahora aprueba (o al revés), `discover` "remove request changes" / "unapprove bitbucket pull request" y retira el estado anterior antes de poner el nuevo, si la operación existe.
 - Si un comentario inline falla porque la línea no está en el diff, no lo reintentes como comentario general: descártalo y repórtalo.

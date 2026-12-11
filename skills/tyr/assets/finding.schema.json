@@ -9,15 +9,17 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["file", "line", "severity", "title", "description"],
+        "required": ["file", "line", "severity", "origin", "title", "description", "failureCase"],
         "properties": {
           "file": { "type": "string", "description": "Path as it appears in the diff (new side)" },
           "line": { "type": "integer", "description": "Last line of the range, new side, inside the changed-lines map" },
           "startLine": { "type": "integer", "description": "First line for multi-line ranges; omit for one line" },
           "severity": { "enum": ["ALTA", "MEDIA", "BAJA"] },
+          "origin": { "enum": ["introduced", "worsened"], "description": "introduced: the PR creates it; worsened: it was in base and the PR makes it worse or exposes it. Inherited problems never go here (references/reviewers.md, Origen)" },
           "category": { "type": "string", "description": "e.g. sqli, xss, null-check, missing-test, acceptance-criteria, naming, a11y" },
           "title": { "type": "string", "maxLength": 80 },
           "description": { "type": "string" },
+          "failureCase": { "type": "string", "description": "Concrete input or state -> wrong result. For worsened: what fails now that did not fail in base" },
           "fix": { "type": "string", "description": "Replacement code; omit if no concrete fix" },
           "fixReplacesRange": { "type": "boolean", "description": "True if fix replaces exactly startLine..line (enables GitHub suggestion)" },
           "language": { "type": "string" },
@@ -33,14 +35,14 @@
         "required": ["commentId", "status"],
         "properties": {
           "commentId": { "type": "string" },
-          "status": { "enum": ["fixed", "pending", "outdated"] },
+          "status": { "enum": ["fixed", "pending", "outdated", "inherited"] },
           "note": { "type": "string" }
         }
       }
     },
     "outsideDiff": {
       "type": "array",
-      "description": "ALTA risks triggered by the change in unchanged code; summary only",
+      "description": "Summary only, never inline: ALTA problems already in base (inherited) on code the PR touches or activates",
       "items": { "type": "string" }
     }
   }
