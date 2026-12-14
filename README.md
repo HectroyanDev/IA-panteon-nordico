@@ -28,7 +28,7 @@ Instala en modo `link`, con Munin sobre Mimisbrunnr y Bifröst solo bajo demanda
 | Bragi | Documentar | `nordic-pantheon:bragi` | Subagente, `sonnet`, `medium` |
 | Forseti | Commits, ramas, PRs | `nordic-pantheon:forseti` | Hilo principal, `sonnet`, `low` |
 | Hela | Cerrar un change completado | `nordic-pantheon:hela` | Hilo principal, `sonnet`, `low` |
-| Tyr | Revisar PRs de GitHub y Bitbucket con comentarios inline; `--auto` publica sin vista previa y `nightly` revisa en lote las PRs pendientes con informe a Slack (con filtro previo `gate.mjs` y `--only`/`--quiet-empty`); `/tyr nightly install` crea o actualiza sus dos tareas programadas | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `medium` (lentes `medium`; `high` en PRs críticas) |
+| Tyr | Revisar PRs de GitHub y Bitbucket con comentarios inline; `--auto` publica sin vista previa y `nightly` revisa en lote las PRs pendientes con informe a Slack (con filtro previo `gate.mjs` y `--only`/`--quiet-empty`); `/tyr nightly install` crea o actualiza sus dos tareas programadas; con el MCP Urd, usa y actualiza su estado de revisión de GitHub | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `medium` (lentes `medium`; `high` en PRs críticas) |
 | Sindri | Prepara y aplica con un solo sí cada ronda de revisión de una PR propia de GitHub (comentarios, CI en rojo, conflictos, changes requested) | `nordic-pantheon:sindri` | Hilo principal, `sonnet`, `medium` |
 | Ullr | Diagnostica una incidencia de producción con Sentry (solo lectura) y el código del repo, y entrega causa probable con evidencia o hipótesis | `nordic-pantheon:ullr` | Hilo principal, `opus`, `medium` |
 | Midgard | Escena: tus tickets de Jira en curso y sus PRs, en un artifact privado siempre en la misma URL | `nordic-pantheon:midgard` | Hilo principal, `sonnet`, `low`; refresco por tarea programada local |
@@ -534,6 +534,10 @@ Tyr reviews only what the PR brings: findings are compared with the base branch,
 
 `/tyr nightly install [--slack <channel>] [--github-owner <org>] [--bitbucket <workspace>] [--model <id>] [--enable]` creates or updates the two scheduled tasks that run `nightly` (`nordic-pantheon-tyr-daytime` and `nordic-pantheon-tyr-nightly`). Their prompts come from `skills/tyr/scripts/tasks.mjs` instead of being written by hand, so running the install again after a plugin update keeps them current. Missing arguments are read from the existing tasks; it shows a preview and asks before writing; it changes a task's model or resumes a paused task only with `--model` or `--enable`. Procedure in `skills/tyr/references/install.md`. No breaking changes.
 
+## Changes in 1.25.0
+
+Tyr works with Urd, the local MCP that remembers which head of each GitHub PR was reviewed. When Urd is available, the gate (`skills/tyr/references/gate.md`) reads `list_assigned_prs` once: a PR Urd has reviewed at its current head skips its `gh pr view`, and for the PRs Urd knows its reviewed SHA wins over `seen.json`. After the run, `gate.mjs --commit --urd-out` lists the GitHub PRs to mark, by the same rule as `seen.json`, and the task calls `mark_pr_reviewed` for each; an interactive `/tyr` review marks its PR once the summary is published. Urd is optional: without it, or if it fails, the gate decides with `seen.json` as before. The gate keeps its own GitHub searches, because Urd only sees direct review requests, not team ones, and PRs Urd lists only as assignee are not added. No breaking changes; rerun `/tyr nightly install` to refresh the task prompts.
+
 ## Pruebas
 
 ```bash
@@ -562,6 +566,6 @@ claude plugin validate .
 
 `node --test tests/sindri/*.test.mjs` prueba la recogida de Sindri (hilos resueltos fuera, check en rojo con su log, conflicto, `CHANGES_REQUESTED`, PR ajena, PR fusionada o cerrada y solo lecturas) con un `gh` falso, sin red.
 
-`node --test tests/tyr/*.test.mjs` prueba la clasificación de `nightly`, las tareas programadas que genera `tasks.mjs` (ids, horarios, prompts, validación de argumentos, `--from`), la recogida de GitHub (incluido `--only`) y el gate (`gate.mjs`: caché, `needHead`, `--commit`, poda, fallo abierto, permisos 0600) con un `gh` falso, sin red.
+`node --test tests/tyr/*.test.mjs` prueba la clasificación de `nightly`, el uso del estado de Urd en el gate (`gate-urd.test.mjs`: `--urd`, `--urd-out`, respaldo en `seen.json`), las tareas programadas que genera `tasks.mjs` (ids, horarios, prompts, validación de argumentos, `--from`), la recogida de GitHub (incluido `--only`) y el gate (`gate.mjs`: caché, `needHead`, `--commit`, poda, fallo abierto, permisos 0600) con un `gh` falso, sin red.
 
 `evals_test.sh` ejecuta `tests/evals.sh` con un `claude` falso (`tests/fixtures/evals-bin/claude`): comprueba flags, `--no-publish`, `--scaffold`, el tope de 2 USD y los códigos de salida sin llamadas reales ni coste.
