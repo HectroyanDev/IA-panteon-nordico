@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classifyPr, planNight, MAX_LINES, isIgnoredPath, countChangedLines, shaMatches } from "../../skills/tyr/scripts/classify.mjs";
+import { classifyPr, planNight, routeOf, MAX_LINES, MAX_FILES, isIgnoredPath, countChangedLines, countChangedFiles, tooLargeReason, shaMatches } from "../../skills/tyr/scripts/classify.mjs";
 
-const base = { draft: false, changedLines: 100, headSha: "bbbbbbb1234", lastTyrSha: null, reviewedManually: false, tooLargeNotified: false };
+const base = { draft: false, changedLines: 100, changedFiles: 5, headSha: "bbbbbbb1234", lastTyrSha: null, reviewedManually: false, tooLargeNotified: false };
 const c = (over) => classifyPr({ ...base, ...over });
 
 test("las siete categorías", () => {
@@ -12,14 +12,22 @@ test("las siete categorías", () => {
   assert.equal(c({ lastTyrSha: "bbbbbbb1234" }), "skip-reviewed");
   assert.equal(c({ reviewedManually: true }), "skip-reviewed");
   assert.equal(c({ changedLines: 0 }), "skip-ignored-only");
-  assert.equal(c({ changedLines: 2000 }), "too-large");
-  assert.equal(c({ changedLines: 2000, tooLargeNotified: true }), "skip-too-large-notified");
+  assert.equal(c({ changedFiles: 31 }), "too-large");
+  assert.equal(c({ changedFiles: 31, tooLargeNotified: true }), "skip-too-large-notified");
 });
 
-test("límite exacto: 1500 se revisa, 1501 es demasiado larga", () => {
-  assert.equal(MAX_LINES, 1500);
-  assert.equal(c({ changedLines: 1500 }), "review");
-  assert.equal(c({ changedLines: 1501 }), "too-large");
+test("size limits: 30 files and a 5000-line cap; ignored files count for neither", () => {
+  assert.deepEqual([MAX_FILES, MAX_LINES], [30, 5000]);
+  assert.equal(c({ changedFiles: 30 }), "review");
+  assert.equal(c({ changedFiles: 31 }), "too-large");
+  assert.equal(c({ changedFiles: 3, changedLines: 2000 }), "review");
+  assert.equal(c({ changedFiles: 3, changedLines: 5000 }), "review");
+  assert.equal(c({ changedFiles: 3, changedLines: 5001 }), "too-large");
+  assert.equal(c({ changedFiles: undefined, changedLines: 2000 }), "review");
+  assert.equal(c({ changedFiles: undefined, changedLines: 5001 }), "too-large");
+  assert.deepEqual([tooLargeReason({ changedFiles: 31, changedLines: 9000 }), tooLargeReason({ changedFiles: 2, changedLines: 9000 }), tooLargeReason({ changedFiles: 2, changedLines: 10 })], ["files", "lines", null]);
+  const files = [{ filename: "src/a.js" }, { filename: "package-lock.json" }, { filename: "vendor/x.php" }, { filename: "b.min.js" }, { filename: "src/b.ts" }];
+  assert.equal(countChangedFiles(files), 2);
 });
 
 test("precedencias: draft y revisión manual ganan al tamaño; un aviso previo no bloquea una PR ya reducida", () => {
@@ -74,4 +82,14 @@ test("skip-ignored-only: precedencia tras draft y revisado, antes que el tamaño
   const plan = planNight([{ ...base, url: "u1", createdAt: "2026-11-01", changedLines: 0 }, { ...base, url: "u2", createdAt: "2026-11-02" }]);
   assert.deepEqual(plan.todo.map((p) => p.url), ["u2"]);
   assert.deepEqual(plan.skipped.map((p) => [p.url, p.category]), [["u1", "skip-ignored-only"]]);
+});
+
+test("routeOf: Tyr is loaded only when the plan has a review or a re-review", () => {
+  assert.equal(routeOf({ todo: [], deferred: [], skipped: [{ url: "u", category: "skip-reviewed" }] }), "none");
+  assert.equal(routeOf({ todo: [{ url: "u1", category: "too-large" }, { url: "u2", category: "too-large" }] }), "notices");
+  assert.equal(routeOf({ todo: [{ url: "u1", category: "too-large" }, { url: "u2", category: "rereview" }] }), "tyr");
+  assert.equal(routeOf({ todo: [{ url: "u1", category: "review" }] }), "tyr");
+  assert.equal(routeOf(undefined), "none");
+  const plan = planNight([{ ...base, url: "u1", createdAt: "2026-11-01", reviewedManually: true }, { ...base, url: "u2", createdAt: "2026-11-02", changedFiles: 40, tooLargeNotified: true }]);
+  assert.equal(routeOf(plan), "none");
 });

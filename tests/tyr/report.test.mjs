@@ -117,10 +117,12 @@ test("replyFor: HIGH and MEDIUM always listed, LOW collapsed above the limit, re
   assert.match(text, /Error while publishing: 403 on review/);
 });
 
-test("replyFor: size notice shows lines and limit", () => {
-  const text = replyFor(entry(gh("web", 3), { category: "too-large", changedLines: 2687 }), result(gh("web", 3), { kind: "too-large", verdict: "none" }));
+test("replyFor: size notice shows files, lines and both limits", () => {
+  const text = replyFor(entry(gh("web", 3), { category: "too-large", changedFiles: 103, changedLines: 2687 }), result(gh("web", 3), { kind: "too-large", verdict: "none" }));
   assert.match(text, /Size notice/);
-  assert.match(text, /Verdict: none \(2,687 lines, limit 1,500; size notice posted\)/);
+  assert.match(text, /Verdict: none \(103 files, 2,687 lines; limits 30 files and 5,000 lines; size notice posted\)/);
+  const one = replyFor(entry(gh("web", 4), { category: "too-large", changedFiles: 1, changedLines: 8000 }), result(gh("web", 4), { kind: "too-large", verdict: "none", published: [] }));
+  assert.match(one, /\(1 file, 8,000 lines; limits 30 files and 5,000 lines; size notice not posted\)/);
 });
 
 test("buildGateEmpty: counts the unchanged PRs; quiet unless always or a source failed", () => {

@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MAX_LINES } from "./classify.mjs";
+import { MAX_FILES, MAX_LINES } from "./classify.mjs";
 
 export const WHEN = ["always", "work", "attention"];
 export const MAX_LOW_LISTED = 3;
@@ -103,8 +103,9 @@ export function replyFor(entry, r) {
   lines.push([entry.author ? `Author: ${esc(entry.author)}` : null, kindLabel, (r?.headSha ?? entry.headSha) ? `SHA ${esc(short(r?.headSha ?? entry.headSha))}` : null].filter(Boolean).join(" · "));
   if (!r) { lines.push("No result: the review did not finish. It stays for the next pass."); return lines.join("\n"); }
   if (kind === "too-large") {
-    const n = entry.changedLines ? `${Number(entry.changedLines).toLocaleString("en-US")} lines, ` : "";
-    lines.push(`Verdict: none (${n}limit ${MAX_LINES.toLocaleString("en-US")}; size notice ${r.published?.length ? "posted" : "not posted"})`);
+    const size = [Number.isFinite(entry.changedFiles) ? plural(entry.changedFiles, "file", "files") : null,
+      Number.isFinite(entry.changedLines) ? `${Number(entry.changedLines).toLocaleString("en-US")} lines` : null].filter(Boolean).join(", ");
+    lines.push(`Verdict: none (${size ? `${size}; ` : ""}limits ${MAX_FILES} files and ${MAX_LINES.toLocaleString("en-US")} lines; size notice ${r.published?.length ? "posted" : "not posted"})`);
   } else {
     lines.push(`Verdict applied: ${VERDICT[r.verdict] ?? esc(r.verdict ?? "none")}`);
     const c = countsOf(r);
