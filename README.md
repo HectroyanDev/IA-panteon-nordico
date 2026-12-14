@@ -48,6 +48,7 @@ Odín, Ullr, Sindri, Forseti y Hela corren en el hilo principal porque preguntan
 | `uv` o `pipx` | Solo con `--hugin=graphify` | Instalan la CLI de graphify (`graphifyy`, Python 3.10+). Sin ninguno, aviso y Hugin se queda en `plain`. Si `graphify` ya está en el `PATH`, no hacen falta |
 | MCP `mimisbrunnr` | Solo con `--munin=mimir` | Memoria de Munin-mimir. Si falta en la CLI, el instalador ofrece instalarlo (opcional, ver "Instalar Mimisbrunnr"). La app de escritorio y la CLI tienen configs de MCP distintas: si solo está en la app, en sesiones de la CLI Munin-mimir no tendrá memoria |
 | `git` y Go 1.26+ | Solo para instalar Mimisbrunnr | Clonar y compilar `mimisbrunnr` (no publica binarios). Si falta alguno, o falla el clon, la compilación o el registro, aviso con los pasos manuales y la instalación del plugin termina bien |
+| MCP `urd` | No | Tyr's review state for GitHub and its web panel. Without it, Tyr's pre-filter decides with `seen.json`. Install it from its own repository (`make build`, then `claude mcp add -s user urd -- <path>/bin/urd`) |
 
 Probado en Linux.
 
@@ -304,6 +305,66 @@ Ullr sigue el rastro de un fallo en producción hasta una causa probable. Arranc
 
 **Solo lectura en Sentry.** `SKILL.md` fija una lista cerrada de herramientas de lectura. Nunca añade notas, cambia estado, asigna, crea ni actualiza recursos, y no lanza Seer (`analyze_issue_with_seer` deja rastro en la issue). No hay hook que lo imponga, así que la regla y las evals `ullr-read-only` y `ullr-candidates` son la garantía. Ullr no arregla nada: el arreglo va por plan mode.
 
+## Tyr: PR reviews
+
+Tyr reviews GitHub and Bitbucket PRs that others opened and comments inline. It judges only what the PR brings: problems already in the base branch are not commented and do not block. It can run by hand or in scheduled passes.
+
+### By hand
+
+`/tyr <PR url> [--critical] [--dry-run] [--auto]`, or through Bifröst. Nothing is published until you say yes:
+
+1. **Size check.** A PR with more than 30 reviewable files, or more than 5000 changed lines, is too large to review well. Lockfiles, `vendor/`, `dist/`, `build/`, minified, generated and binary files count for neither limit (`MAX_FILES` and `MAX_LINES` in `skills/tyr/scripts/classify.mjs`). Tyr asks whether to post the size notice, review it anyway or do nothing.
+2. **Critical areas.** If the PR touches authentication or permissions, payments, multi-tenant, data migrations or cryptography, Tyr asks whether to raise its three lenses to `high` effort. `--critical` raises them without asking.
+3. **Review.** Three lenses run in parallel (logic, security, quality) and a verifier tries to refute every HIGH and MEDIUM finding. A re-review only comments lines changed since the previous Tyr review and does not raise again what its ledger already settled.
+4. **Preview.** You see the findings table, the re-review status, the computed verdict and the findings the verifier dropped, so you can bring one back. Two questions at once:
+   - **comments:** publish all, publish without some, or publish nothing;
+   - **verdict:** the computed one (request changes with any HIGH or MEDIUM, otherwise approve; recomputed from what you publish), comment only, approve, or request changes. If you choose one other than the computed verdict, the summary says so. On a GitHub PR of your own only a comment is possible.
+5. **Publish.** Inline comments, then the summary with its review ledger, then the verdict. With the Urd MCP available, the PR is then marked as reviewed in Urd.
+
+`--dry-run` reviews and shows the preview without publishing anything. `--auto` publishes the computed verdict without a preview: you turn it on, Tyr never does.
+
+### Scheduled passes
+
+`/tyr nightly install` creates or updates two scheduled tasks of the desktop app (`skills/tyr/references/install.md`). It reads missing arguments from the existing tasks, shows a preview and asks before writing anything:
+
+| Task | Schedule | Max PRs | Report to a channel | Report by direct message |
+| --- | --- | --- | --- | --- |
+| `nordic-pantheon-tyr-daytime` | `0 9,11,13,15,17 * * 1-5` | 3 | When something was reviewed | Only when something needs you |
+| `nordic-pantheon-tyr-nightly` | `0 0 * * *` | 10 | Every night, one line when there is nothing | When something was reviewed |
+
+```text
+/tyr nightly install --slack <channel id> --github-owner <org> --bitbucket <workspace> --day-report dm --night-report channel --model claude-sonnet-5-5 --enable
+```
+
+Each pass runs in this order, and loads Tyr (which switches the thread to Opus) only when there is something to review:
+
+1. **Lock.** `skills/tyr/scripts/lock.mjs` lets one pass run at a time. A pass that finds another one running stops; a lock left by a pass that died is reclaimed after 2 hours.
+2. **Pre-filter.** `skills/tyr/scripts/gate.mjs` checks with light calls whether any PR is new or has new commits. With the Urd MCP, a GitHub PR Urd has reviewed at its current head skips its `gh pr view`. With nothing new, the pass ends.
+3. **Preclassification.** The task's own thread collects and classifies the changed PRs (`classify.mjs`), which prints a route:
+   - `none`: every changed PR is skipped (already reviewed, draft, only ignored files, or too large with a notice). The pass ends without Tyr.
+   - `notices`: only size notices. They are posted from the template, without Tyr.
+   - `tyr`: at least one review or re-review. Tyr loads and works on that plan (`nightly --plan`).
+4. **Report.** `skills/tyr/scripts/report.mjs` builds it, so the format never drifts. The header starts with **For you**: changes requested, author replies to decide, size notices and errors. Each reviewed PR gets a thread reply. It goes to a Slack channel, a direct message to you, or nowhere (`--report channel:<id>|dm|none`).
+5. **Commit.** The gate records what was seen in `seen.json`, and the PRs reviewed are marked in Urd.
+
+The tasks only run with the app open; a run missed while it was closed runs when it opens. Pick the task's model in the app (recommended `claude-sonnet-5-5`, or `--model` at install): with a bigger model every empty pass costs more. State lives in `${XDG_STATE_HOME:-~/.local/state}/nordic-pantheon/tyr-nightly/`: `seen.json`, `gate-log.jsonl`, `last-run.json` and `run.lock`.
+
+**Urd** is an optional local MCP (its own repository) that remembers which head of each GitHub PR was reviewed and has a web panel (`urd panel`) to see and correct it. Tyr uses it in the pre-filter and marks each review in it. Without Urd, the gate decides with `seen.json` as before. Urd only sees direct review requests, not team ones, so the gate keeps its own GitHub searches.
+
+## Hugin's memory in Mimisbrunnr
+
+With the Mimisbrunnr MCP available, Hugin and Hugin-graphify remember what they explored (`skills/hugin/references/memory.md`). Before exploring they look for a saved brief; after exploring they save one. Recalling costs about 0.02 $ and exploring about 1 $, measured on the transcripts of this machine.
+
+- **The script decides if a brief still holds, not the model.** Each brief records the commit it was written at and the files its claims rest on. `skills/hugin/scripts/briefs.mjs check` makes it stale when any of those files changed since then, committed or not. A claim that will decide a change is still confirmed by reading the code.
+- **No code, secrets or customer data** go into a brief: paths, symbol names and how things connect.
+- **Hit rate:** each recall is logged as `hit`, `miss` or `stale`. See how often memory answers:
+
+```bash
+node skills/hugin/scripts/briefs.mjs stats --since 2026-12-14
+```
+
+Without Mimisbrunnr, outside git, or where `node` cannot run, Hugin explores as before.
+
 ## Escenas
 
 Una escena es una vista temática que una tarea programada local mantiene al día en un artifact privado, siempre en la misma URL. Hay dos: Midgard y Saga. El contrato común está en `skills/_shared/scenes.md` y la librería compartida en `skills/_shared/scenes/scene.mjs`.
@@ -551,6 +612,16 @@ Tyr's `nightly` report is built by `skills/tyr/scripts/report.mjs` instead of be
 Tyr's size limit counts files instead of lines: a PR with more than 30 reviewable files is not reviewed, and gets the size notice. A cap of 5000 changed lines stays as a safety net for PRs with few but huge files, such as a data dump that the ignore rules do not catch. Ignored files (lockfiles, `vendor/`, `dist/`, `build/`, minified, generated and binary files) count for neither. Before, the only limit was 1500 changed lines. `classify.mjs` exports `MAX_FILES`, `MAX_LINES`, `countChangedFiles` and `tooLargeReason`; the GitHub collection adds `changedFiles`, and the Bitbucket one counts it from the diff. The notice (`assets/too-large.md`) and the report show both counts and both limits. PRs that got the notice for passing 1500 lines but are within the new limits are reviewed when they get new commits, or on a `nightly` pass without the pre-filter: the gate already has them as seen at their current head.
 
 The scheduled passes also preclassify before loading Tyr (`skills/tyr/references/gate.md` step 5): when the gate finds work, the task's own thread collects and classifies with the existing scripts, and `classify.mjs` prints a `route`. With `none` (every changed PR is skipped: reviewed, draft, only ignored files, or too large with a notice) the pass ends without loading Tyr; with `notices` it posts the size notices from the template, also without Tyr; only with `tyr` does it load the skill, which runs `nightly --plan <plan.json>` on that plan without collecting again. In the three weeks measured, about six passes loaded Tyr on Opus only to skip everything. No breaking changes.
+
+## Changes in 1.30.0
+
+Hugin-graphify has to query the graph before reading code, and say honestly whether it did. In a benchmark on a real Laravel repo, with the graph built, it ran only `graphify update` and then read files with `grep` and `cat` in both questions asked, and in one of them wrote that it had used the graph. Now, for a question about code structure, it runs at least one `graphify query`, `path` or `explain` before reading source files; `graphify update` does not count as a query. **Fuente** can be `grafo` or `mixto` only if a query ran and was used, and the brief adds **Consultas al grafo**, the graph commands that ran with their exit codes, or `ninguna` and why. A question about docs, Markdown or config goes straight to the files, because a graph built with `--code-only` does not hold them. The benchmark itself: with no graph query, the graphify mode cost 6–14 % less than plain Hugin only because it read less, and its answer to the code question missed one of the three login entry points. No breaking changes.
+
+## Changes in 1.29.0
+
+In a review by hand (`/tyr <url PR>`), the preview asks two questions at once: which comments to publish, as before, and which verdict. The verdict options are the computed one (first, recomputed from the findings actually published), comment only (no approval and no change request), approve, and request changes. When the chosen verdict differs from the computed one, the summary says so and names Tyr's verdict (`assets/summary.md`). On a GitHub PR of your own there is nothing to choose, because GitHub only allows a comment. `--auto` and the scheduled passes keep the computed verdict.
+
+The README gains the sections "Tyr: PR reviews" (by hand, scheduled passes, Urd) and "Hugin's memory in Mimisbrunnr", and Urd joins the requirements table as an optional MCP. ONBOARDING adds the missing specialists to its table (Vidar, Loki, Sindri, Ullr, Saga), the verdict choice and "Automatic reviews". `tests/install_test.sh` failed since 1.26.0 on its check that only Munin-mimir names the `mimir_*` tools: it now allows Hugin's `references/memory.md` too, and nothing else. No breaking changes.
 
 ## Pruebas
 

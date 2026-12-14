@@ -42,6 +42,7 @@ Do not use for: reviewing the local working tree without a PR (`/code-review`), 
 | No associated change | Pass no requirements and cite none |
 | Any new or pending ALTA or MEDIA | Verdict: request changes |
 | Only BAJA or nothing | Verdict: approve |
+| The human chose a verdict in the preview (step 8) | Publish that one instead of the computed one; the summary says it was chosen and what Tyr computed |
 | Diff touches the critical list (authentication/permissions, payments/money, multi-tenant, data migrations, cryptography) and no `--critical` | Step 2c: ask whether to raise the lenses to `high`, except with `--auto`/`nightly` (no one to ask: stays `medium`) |
 | `--critical` | Lenses run with `effort: high`, no question |
 | `--dry-run` | Stop after the preview (wins over `--auto`): nothing is published, including the size notice. Combined with `--auto` there is no question; still end with the `tyr-result` block (`verdict: none`, `published: []`) |
@@ -65,15 +66,20 @@ Do not use for: reviewing the local working tree without a PR (`/code-review`), 
 6. Merge: drop findings outside the commentable map, findings without `origin`/`failureCase`, findings that repeat a ledger entry on unchanged code, and findings another reviewer or bot already raised at the same place for the same cause; dedupe by file+line+cause (keep highest severity); turn repeats of pending Tyr comments into thread replies. Give each finding an id.
 6b. Verify: if any HIGH or MEDIUM finding is left, launch the verifier from `references/reviewers.md` (one `Agent`, same `effort` as the lenses). `confirmed` stays; `inherited`, `refuted` and `duplicate` leave the findings (inherited HIGH goes to the summary; inherited and refuted go to the ledger).
 7. Compute the verdict (Decision Gates).
-8. Unless `--auto`, preview to the human: findings table (severity, file:line, title), re-review status, verdict, and one line per finding the verifier dropped (verdict and reason) so the human can bring one back. Ask with `AskUserQuestion`, following `../_shared/communication.md`: publish all / publish without some / do not publish. Wait. With `--auto` there is no preview and no question: go straight to step 9.
-9. Publish in this order: inline comments, replies and resolutions, summary (`assets/summary.md`, with the updated review ledger), then approve or request changes.
+8. Unless `--auto`, preview to the human: findings table (severity, file:line, title), re-review status, computed verdict, and one line per finding the verifier dropped (verdict and reason) so the human can bring one back. Ask with `AskUserQuestion`, following `../_shared/communication.md`, two questions in one call. Wait.
+   - **Comments:** publish all / publish without some / do not publish.
+   - **Verdict:** the computed one (first option, marked recommended, naming it: approve or request changes) / comment only (no approval, no change request) / approve / request changes. Say in the computed option that it is recomputed from the findings actually published, so leaving out every HIGH and MEDIUM turns it into approve.
+   - On a GitHub PR of the human's own (`references/platforms.md`) there is nothing to choose: GitHub only allows a comment. Ask only the first question and say so.
+   - "Do not publish" wins over any verdict: nothing is published.
+   - With `--auto` there is no preview and no question: go straight to step 9 with the computed verdict.
+9. Publish in this order: inline comments, replies and resolutions, summary (`assets/summary.md`, with the updated review ledger), then the verdict of step 8: approve, request changes, or nothing for comment only (`references/platforms.md`).
 10. Urd (GitHub only, and only when the Urd MCP is available: `ToolSearch` `select:mcp__urd__mark_pr_reviewed`): once step 9 published the summary with the ids the platform returned, call `mark_pr_reviewed` with the PR's owner, repo, number and the full head SHA reviewed. Skip it with `--dry-run` and when nothing was published. Inside `nightly` the gate commit marks too (`references/gate.md`); marking the same head twice is harmless. A refusal (the head moved during the review) or an error changes nothing else: report it in the output.
 
 ## Output Contract
 
 - PR URL, platform and head SHA reviewed.
 - Counts by severity, re-review counts (fixed / pending / outdated).
-- Verdict applied, or "no publicado" with the reason.
+- Verdict applied, or "no publicado" with the reason. When the human chose a verdict other than the computed one, both.
 - Ids of published comments; any publish error verbatim.
 - Whether the review was marked in Urd (step 10), skipped, or the error it returned.
 - With `--auto` (and in each PR of `nightly`), end with one fenced block tagged `tyr-result`, a single JSON object: `url`, `platform`, `headSha`, `kind` (`review`, `rereview` or `too-large`), `verdict` (`approved`, `changes_requested`, `commented` for a GitHub PR of the user's own (including one recreated from Bitbucket under their name; see `references/platforms.md`), `none` for the size gate or `dry-run`), `counts` (`new` and `pending` by `alta`/`media`/`baja`; `fixed`, `outdated`, `inherited`), `findings` (list of `{severity, file, line, title}`; `pending` ones included and flagged `pending: true`), `pendingJustified` (author replies awaiting the human), `dismissed` (findings the verifier dropped: `{file, line, title, verdict, reason}`), `published` (ids returned by the platform) and `errors` (verbatim).

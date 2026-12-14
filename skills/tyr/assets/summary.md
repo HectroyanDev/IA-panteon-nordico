@@ -1,11 +1,11 @@
 # Tyr general comment
 
-One general comment per review (not inline). Omit empty sections except "Verdict".
+One general comment per review (not inline). Omit empty sections except "Verdict". The part after the dash in "Verdict" goes only when the human chose a verdict other than the computed one in the preview.
 
 ```
 ## ⚖️ Tyr review · {short sha}
 
-**Verdict:** {✅ Approved | ❌ Changes requested}
+**Verdict:** {✅ Approved | ❌ Changes requested | 💬 Comment only}{ — chosen by the reviewer; Tyr's verdict was {✅ Approved | ❌ Changes requested}}
 
 | Severity | New | Open |
 | --- | --- | --- |
