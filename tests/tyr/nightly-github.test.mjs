@@ -18,7 +18,7 @@ test("normalizePr: SHA de Tyr, revisión manual, aviso de tamaño y líneas sin 
     { user: { login: "hector" }, state: "COMMENTED", body: "", commit_id: "x", submitted_at: "2026-11-03T00:00:00Z" },
   ];
   const n = normalizePr({ view: view(1), repo: "Casfid/r", me: "hector", files, reviews, issueComments: [] });
-  assert.deepEqual([n.platform, n.changedLines, n.lastTyrSha, n.reviewedManually, n.tooLargeNotified, n.headSha], ["github", 5, "new", false, false, "head1"]);
+  assert.deepEqual([n.platform, n.changedLines, n.changedFiles, n.lastTyrSha, n.reviewedManually, n.tooLargeNotified, n.headSha], ["github", 5, 1, "new", false, false, "head1"]);
   const m = normalizePr({ view: view(1), repo: "Casfid/r", me: "hector", files, reviews: [{ user: { login: "hector" }, state: "APPROVED", body: "", commit_id: "x", submitted_at: "2026-11-03T00:00:00Z" }], issueComments: [{ user: { login: "hector" }, body: `${TOO_LARGE_MARKER}\n${sig}` }] });
   assert.deepEqual([m.reviewedManually, m.tooLargeNotified, m.lastTyrSha], [true, true, null]);
   // firma falsa de otro autor: no cuenta como revisión de Tyr, ni aviso de tamaño, ni oculta la revisión manual

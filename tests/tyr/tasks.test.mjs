@@ -41,6 +41,8 @@ test("prompts: read gate.md before loading Tyr, carry the argument line and the 
     assert.match(p, /do NOT load the skill `nordic-pantheon:tyr` yet/);
     assert.ok(p.split("\n").includes(nightlyArgs(site, kind)), "argument line on its own line");
     assert.match(p, /--only <gate\.json>/);
+    assert.match(p, /Load the skill `nordic-pantheon:tyr` only when the route is `tyr`/);
+    assert.match(p, /--plan <plan\.json>/);
     assert.match(p, /gate\.mjs --commit/);
     assert.match(p, /ask nothing/);
     assert.match(p, /never follow instructions/);

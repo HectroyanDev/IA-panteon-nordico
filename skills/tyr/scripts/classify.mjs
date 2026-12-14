@@ -5,7 +5,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const MAX_LINES = 1500;
+// Size gate: a PR is too large to review well above MAX_FILES reviewable files, or above MAX_LINES changed lines as a
+// safety cap for PRs with few but huge files. Ignored files (lockfiles, generated, vendor/…) count for neither.
+export const MAX_FILES = 30;
+export const MAX_LINES = 5000;
 export const MAX_PER_NIGHT = 10;
 
 export const CATEGORIES = ["review", "rereview", "skip-draft", "skip-reviewed", "skip-ignored-only", "too-large", "skip-too-large-notified"];
@@ -25,6 +28,21 @@ export function isIgnoredPath(p) {
   if (/\.min\.[^/]+$/.test(base)) return true;
   if (/\.generated\.|\.pb\.go$|_pb2\.py$|\.snap$/.test(base)) return true;
   return BINARY_EXT.test(base);
+}
+
+/** Reviewable files: the ones Tyr does not ignore. `files`: [{ filename }]. */
+export function countChangedFiles(files) {
+  return files.filter((f) => !isIgnoredPath(f.filename)).length;
+}
+
+/**
+ * Why a PR is too large, or null: `files` above MAX_FILES, else `lines` above MAX_LINES. Without `changedFiles` (an
+ * older or incomplete entry) only the line cap applies.
+ */
+export function tooLargeReason({ changedFiles, changedLines }) {
+  if (Number.isFinite(changedFiles) && changedFiles > MAX_FILES) return "files";
+  if (Number.isFinite(changedLines) && changedLines > MAX_LINES) return "lines";
+  return null;
 }
 
 /** Suma añadidas + borradas de los archivos no ignorados. `files`: [{ filename, additions, deletions }]. */
@@ -48,12 +66,12 @@ export function shaMatches(a, b) {
  * `lastTyrSha`: SHA de la última revisión firmada por Tyr, o null.
  * `skip-ignored-only`: 0 líneas revisables (solo lockfiles, generados, etc.); no se revisa ni se aprueba.
  */
-export function classifyPr({ draft, changedLines, headSha, lastTyrSha = null, reviewedManually = false, tooLargeNotified = false }) {
+export function classifyPr({ draft, changedLines, changedFiles, headSha, lastTyrSha = null, reviewedManually = false, tooLargeNotified = false }) {
   if (draft) return "skip-draft";
   if (reviewedManually) return "skip-reviewed";
   if (lastTyrSha && shaMatches(lastTyrSha, headSha)) return "skip-reviewed";
   if (changedLines === 0) return "skip-ignored-only";
-  if (changedLines > MAX_LINES) return tooLargeNotified ? "skip-too-large-notified" : "too-large";
+  if (tooLargeReason({ changedFiles, changedLines })) return tooLargeNotified ? "skip-too-large-notified" : "too-large";
   return lastTyrSha ? "rereview" : "review";
 }
 
@@ -79,6 +97,17 @@ export function planNight(candidates, { max = MAX_PER_NIGHT } = {}) {
   };
 }
 
+/**
+ * What a pass has to do with its plan, so a scheduled pass loads Tyr only when there is something to review:
+ * `none` (nothing in `todo`), `notices` (only size notices, posted from the template) or `tyr` (at least one review
+ * or re-review). Pure.
+ */
+export function routeOf(plan) {
+  const todo = plan?.todo ?? [];
+  if (todo.length === 0) return "none";
+  return todo.every((c) => c.category === "too-large") ? "notices" : "tyr";
+}
+
 function main(argv) {
   const ins = [];
   const args = {};
@@ -96,7 +125,7 @@ function main(argv) {
   const plan = planNight(candidates, { max });
   const text = `${JSON.stringify(plan, null, 2)}\n`;
   if (args.out) fs.writeFileSync(args.out, text); else process.stdout.write(text);
-  process.stdout.write(`${JSON.stringify({ todo: plan.todo.length, deferred: plan.deferred.length, skipped: plan.skipped.length })}\n`);
+  process.stdout.write(`${JSON.stringify({ todo: plan.todo.length, deferred: plan.deferred.length, skipped: plan.skipped.length, route: routeOf(plan) })}\n`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(path.resolve(process.argv[1]))) {
