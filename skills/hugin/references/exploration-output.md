@@ -15,6 +15,8 @@
 ### Recomendación
 {Respuesta directa o enfoque sugerido}
 
+**Memoria:** {only when Mimisbrunnr was used: reused the brief of commit <short sha> / saved as <topic_key> / not saved (<reason>)}
+
 ### Riesgos / huecos
 - {Qué no se pudo verificar}
 

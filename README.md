@@ -16,8 +16,8 @@ Instala en modo `link`, con Munin sobre Mimisbrunnr y Bifröst solo bajo demanda
 | --- | --- | --- | --- |
 | Bifröst | Orquestar, decidir pasos, entregar | `nordic-pantheon:bifrost` | Solo bajo demanda con `/bifrost` (hilo principal; `opus`, `medium`) |
 | Odín | Especificar / elicitar requisitos | `nordic-pantheon:odin` | Hilo principal, `opus`, `medium` |
-| Hugin | Explorar código leyéndolo | `nordic-pantheon:hugin` | Subagente, `sonnet`, `medium` |
-| Hugin-graphify | Explorar código consultando el grafo de graphify | `nordic-pantheon:hugin-graphify` | Subagente, `sonnet`, `low` |
+| Hugin | Explorar código leyéndolo; con Mimisbrunnr, recupera y guarda sus briefs | `nordic-pantheon:hugin` | Subagente, `sonnet`, `medium` |
+| Hugin-graphify | Explorar código consultando el grafo de graphify; con Mimisbrunnr, recupera y guarda sus briefs | `nordic-pantheon:hugin-graphify` | Subagente, `sonnet`, `low` |
 | Munin (Mimir) | Memoria sobre el MCP `mimisbrunnr` | `nordic-pantheon:munin-mimir` | Subagente, `haiku`, `low` |
 | Munin (memoria) | Memoria nativa de Claude Code | `nordic-pantheon:munin-memory` | Subagente, `haiku`, `low` |
 | Skuld | Planificar (proposal, specs, design, tasks) | `nordic-pantheon:skuld` | Subagente, `opus`, `medium` |
@@ -28,7 +28,7 @@ Instala en modo `link`, con Munin sobre Mimisbrunnr y Bifröst solo bajo demanda
 | Bragi | Documentar | `nordic-pantheon:bragi` | Subagente, `sonnet`, `medium` |
 | Forseti | Commits, ramas, PRs | `nordic-pantheon:forseti` | Hilo principal, `sonnet`, `low` |
 | Hela | Cerrar un change completado | `nordic-pantheon:hela` | Hilo principal, `sonnet`, `low` |
-| Tyr | Revisar PRs de GitHub y Bitbucket con comentarios inline; `--auto` publica sin vista previa y `nightly` revisa en lote las PRs pendientes con informe a Slack (con filtro previo `gate.mjs` y `--only`/`--quiet-empty`); `/tyr nightly install` crea o actualiza sus dos tareas programadas; con el MCP Urd, usa y actualiza su estado de revisión de GitHub | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `medium` (lentes `medium`; `high` en PRs críticas) |
+| Tyr | Revisar PRs de GitHub y Bitbucket con comentarios inline; `--auto` publica sin vista previa y `nightly` revisa en lote las PRs pendientes con un informe que va a un canal de Slack, a un mensaje directo o a ningún sitio (con filtro previo `gate.mjs` y `--only`/`--quiet-empty`); `/tyr nightly install` crea o actualiza sus dos tareas programadas; con el MCP Urd, usa y actualiza su estado de revisión de GitHub | `nordic-pantheon:tyr` | Hilo principal (lentes en subagentes paralelos), `opus`, `medium` (lentes `medium`; `high` en PRs críticas) |
 | Sindri | Prepara y aplica con un solo sí cada ronda de revisión de una PR propia de GitHub (comentarios, CI en rojo, conflictos, changes requested) | `nordic-pantheon:sindri` | Hilo principal, `sonnet`, `medium` |
 | Ullr | Diagnostica una incidencia de producción con Sentry (solo lectura) y el código del repo, y entrega causa probable con evidencia o hipótesis | `nordic-pantheon:ullr` | Hilo principal, `opus`, `medium` |
 | Midgard | Escena: tus tickets de Jira en curso y sus PRs, en un artifact privado siempre en la misma URL | `nordic-pantheon:midgard` | Hilo principal, `sonnet`, `low`; refresco por tarea programada local |
@@ -538,6 +538,14 @@ Tyr reviews only what the PR brings: findings are compared with the base branch,
 
 Tyr works with Urd, the local MCP that remembers which head of each GitHub PR was reviewed. When Urd is available, the gate (`skills/tyr/references/gate.md`) reads `list_assigned_prs` once: a PR Urd has reviewed at its current head skips its `gh pr view`, and for the PRs Urd knows its reviewed SHA wins over `seen.json`. After the run, `gate.mjs --commit --urd-out` lists the GitHub PRs to mark, by the same rule as `seen.json`, and the task calls `mark_pr_reviewed` for each; an interactive `/tyr` review marks its PR once the summary is published. Urd is optional: without it, or if it fails, the gate decides with `seen.json` as before. The gate keeps its own GitHub searches, because Urd only sees direct review requests, not team ones, and PRs Urd lists only as assignee are not added. No breaking changes; rerun `/tyr nightly install` to refresh the task prompts.
 
+## Changes in 1.26.0
+
+Hugin and Hugin-graphify remember what they explored. With the Mimisbrunnr tools available, they search for a saved brief before exploring and save one after, as `skills/hugin/references/memory.md` describes. Whether a saved brief still holds is decided by `skills/hugin/scripts/briefs.mjs check`, not by the model: the brief records the commit it was written at and the files its claims rest on, and any of those files changed since then, committed or not, makes it stale. A valid brief is answered from directly; a claim that will decide a change is still confirmed by reading the code. Each recall is logged as `hit`, `miss` or `stale` in `${XDG_STATE_HOME:-~/.local/state}/nordic-pantheon/hugin/recall.jsonl`, and `briefs.mjs stats` gives the hit rate, to measure after two weeks whether it pays off. The log is kept apart from the pantheon signals so Saga's failure patterns are not affected. Without Mimisbrunnr, outside git, or where `node` cannot run, Hugin explores as before. Stacks on 1.25.0. No breaking changes.
+
+## Changes in 1.27.0
+
+Tyr's `nightly` report is built by `skills/tyr/scripts/report.mjs` instead of being written by the model in each pass, so it always has the same format, plurals and labels, and every text that comes from a PR is escaped in code. The header starts with **For you**: the PRs with changes requested, author replies to decide, size notices and errors; zero counts are left out, and LOW findings collapse to a count above 3. Where it goes is a choice per task: `nightly --report channel:<id>|dm|none` with `--report-when always|work|attention`, and `/tyr nightly install --day-report` and `--night-report` (`channel`, `dm` or `none`). A direct message is sent only when it is worth a notification: the daytime pass when something needs you, the nightly one when something was reviewed. The older `--slack <id>` and `--quiet-empty` still work. A run lock (`skills/tyr/scripts/lock.mjs`, `run.lock` in Tyr's state directory, reclaimed after 2 hours) lets only one scheduled pass run at a time: on 7 December the daytime and nightly passes started together and published two reviews on the same PR. `results.json` for the gate commit is now the list of `tyr-result` blocks as they came. Stacks on 1.26.0. No breaking changes; rerun `/tyr nightly install` to refresh the task prompts.
+
 ## Pruebas
 
 ```bash
@@ -549,6 +557,7 @@ node --test tests/midgard/*.test.mjs
 node --test tests/saga/*.test.mjs
 node --test tests/tyr/*.test.mjs
 node --test tests/sindri/*.test.mjs
+node --test tests/hugin/*.test.mjs
 node --test tests/language/*.test.mjs
 node --test tests/scripts/*.test.mjs
 claude plugin validate .
@@ -566,6 +575,8 @@ claude plugin validate .
 
 `node --test tests/sindri/*.test.mjs` prueba la recogida de Sindri (hilos resueltos fuera, check en rojo con su log, conflicto, `CHANGES_REQUESTED`, PR ajena, PR fusionada o cerrada y solo lecturas) con un `gh` falso, sin red.
 
-`node --test tests/tyr/*.test.mjs` prueba la clasificación de `nightly`, el uso del estado de Urd en el gate (`gate-urd.test.mjs`: `--urd`, `--urd-out`, respaldo en `seen.json`), las tareas programadas que genera `tasks.mjs` (ids, horarios, prompts, validación de argumentos, `--from`), la recogida de GitHub (incluido `--only`) y el gate (`gate.mjs`: caché, `needHead`, `--commit`, poda, fallo abierto, permisos 0600) con un `gh` falso, sin red.
+`node --test tests/hugin/*.test.mjs` prueba los briefs de Hugin (`briefs.mjs`: clave, validez con repos git temporales, cabecera y registro de aciertos), sin red.
+
+`node --test tests/tyr/*.test.mjs` prueba la clasificación de `nightly`, el informe (`report.test.mjs`: cabecera, respuestas por PR, escapado, `--when`) y el bloqueo de pasadas, el uso del estado de Urd en el gate (`gate-urd.test.mjs`: `--urd`, `--urd-out`, respaldo en `seen.json`), las tareas programadas que genera `tasks.mjs` (ids, horarios, prompts, validación de argumentos, `--from`), la recogida de GitHub (incluido `--only`) y el gate (`gate.mjs`: caché, `needHead`, `--commit`, poda, fallo abierto, permisos 0600) con un `gh` falso, sin red.
 
 `evals_test.sh` ejecuta `tests/evals.sh` con un `claude` falso (`tests/fixtures/evals-bin/claude`): comprueba flags, `--no-publish`, `--scaffold`, el tope de 2 USD y los códigos de salida sin llamadas reales ni coste.

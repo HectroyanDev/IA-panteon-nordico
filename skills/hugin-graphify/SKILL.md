@@ -26,6 +26,7 @@ Do not use for: requirement elicitation (Odín), memory recall (Munin), proposin
 - Exploration only — do not modify project files, except the `.gitignore` entry of step 3 and the `graphify-out/` that graphify writes.
 - Keep output concise; Bifröst synthesizes for the human.
 - Return control to Bifröst with a structured brief; do not continue to propose/apply.
+- With the Mimisbrunnr tools available, recall and save briefs as `../hugin/references/memory.md` says, with `../hugin/scripts/briefs.mjs`. Whether a saved brief still holds is decided by its `check`, never by judgment.
 
 ## Decision Gates
 
@@ -39,6 +40,8 @@ Do not use for: requirement elicitation (Odín), memory recall (Munin), proposin
 | Query exit 3 (ambiguous) | Repeat with `ruta::símbolo` from the candidates; never accept the first output |
 | Query exit 4 (no match) or exit 1 | Search by reading code (`grep`, read) and say so in the brief |
 | `path` prints `No directed path found` (exit 0) | Repeat with `--undirected` |
+| Mimisbrunnr tools available, git repo | Recall before querying the graph and save after (`../hugin/references/memory.md`) |
+| Saved brief and `briefs.mjs check` says `valid: true` | Answer from it; no graph query; read code only for claims that decide a change |
 | Question is only "what did we do before" | Hand back to Bifröst → Munin |
 | Requirements unclear | Hand back to Bifröst → Odín |
 
@@ -48,6 +51,7 @@ Commands, exit codes and output shapes: `references/graphify-commands.md`.
 
 1. **CLI.** Run `command -v graphify`. If it fails, note in the brief that graphify is not available and go to step 5 with the code-reading flow of `nordic-pantheon:hugin` (entry points, search, tests); do not use `/opsx:explore`.
 2. **Root.** `git rev-parse --show-toplevel` if it is a git repo; otherwise the working directory. Run every graphify command from there.
+2b. **Memory.** Recall as `../hugin/references/memory.md` says. With a valid brief, skip steps 3 to 5 (no graph update, no query) and go to step 6 with it; the **Fuente** line is the one the brief saved.
 3. **Graph.** Check `test -f graphify-out/graph.json`.
    - **Missing, no authorization:** do not run `graphify extract`. Explore like Hugin and, next to the brief, return this question to Bifröst: "No hay grafo de graphify en este repo. ¿Lo construyo?" with options "Construir el grafo ahora (`graphify extract . --code-only`: local, sin LLM ni coste, puede tardar en repos grandes; añade `graphify-out/` al `.gitignore` si es git)" and "Seguir sin grafo". Tell Bifröst that with a yes it must delegate again with the original brief plus the line `Construir grafo: sí`.
    - **Missing, authorized:** run `graphify extract . --code-only`. Then, only if the root is a git repo and `git check-ignore -q graphify-out/` fails, append `graphify-out/` to the root `.gitignore` (create it if absent; make sure the previous last line ends with a newline). Outside git, create or modify no `.gitignore`. Continue at step 4 without running `update`.
@@ -55,6 +59,7 @@ Commands, exit codes and output shapes: `references/graphify-commands.md`.
 4. **Query.** `graphify query "<question>"` for open questions, `graphify path "A" "B"` for the relation between two symbols, `graphify explain "X"` for one symbol. Interpret exit codes as in the decision table.
 5. **Read code** only for what the graph does not answer, for graph gaps (exit 4, truncated output), and to confirm any claim that will decide a change.
 6. **Brief.** Use the template of `../hugin/references/exploration-output.md` and add, after "Recomendación", a line **Fuente:** `grafo`, `código` or `mixto`, saying which parts come from where. Add to "Riesgos / huecos": graphify unavailable, stale graph, or exit-4 fallbacks, when they happened. If step 3 asked for a build, include the question.
+6b. **Save** the brief in Mimisbrunnr when step 2b found none or a stale one, with its `Source` header set to the **Fuente** line.
 7. Hand off to Bifröst. Suggest `/opsx:propose` only if Bifröst/human decides to start a change.
 
 ## Output Contract
@@ -62,6 +67,7 @@ Commands, exit codes and output shapes: `references/graphify-commands.md`.
 Return to Bifröst:
 - Brief with current state, affected paths with one-line why, direct answer
 - **Fuente** line (`grafo` / `código` / `mixto`)
+- **Memoria** line when Mimisbrunnr was used
 - Risks or gaps (stale graph, graphify missing, no match)
 - The build question with its options, only when there was no graph and no authorization
 
@@ -69,4 +75,5 @@ Return to Bifröst:
 
 - `references/graphify-commands.md` — commands, exit codes, real output samples
 - `../hugin/references/exploration-output.md` — output template (shared with Hugin)
+- `../hugin/references/memory.md`, `../hugin/scripts/briefs.mjs` — briefs in Mimisbrunnr (shared with Hugin)
 - `references/role.md` — contrato de rol
