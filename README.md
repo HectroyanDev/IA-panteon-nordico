@@ -16,8 +16,8 @@ Instala en modo `link`, con Munin sobre Mimisbrunnr y Bifröst solo bajo demanda
 | --- | --- | --- | --- |
 | Bifröst | Orquestar, decidir pasos, entregar | `nordic-pantheon:bifrost` | Solo bajo demanda con `/bifrost` (hilo principal; `opus`, `medium`) |
 | Odín | Especificar / elicitar requisitos | `nordic-pantheon:odin` | Hilo principal, `opus`, `medium` |
-| Hugin | Explorar código leyéndolo | `nordic-pantheon:hugin` | Subagente, `sonnet`, `medium` |
-| Hugin-graphify | Explorar código consultando el grafo de graphify | `nordic-pantheon:hugin-graphify` | Subagente, `sonnet`, `low` |
+| Hugin | Explorar código leyéndolo; con Mimisbrunnr, recupera y guarda sus briefs | `nordic-pantheon:hugin` | Subagente, `sonnet`, `medium` |
+| Hugin-graphify | Explorar código consultando el grafo de graphify; con Mimisbrunnr, recupera y guarda sus briefs | `nordic-pantheon:hugin-graphify` | Subagente, `sonnet`, `low` |
 | Munin (Mimir) | Memoria sobre el MCP `mimisbrunnr` | `nordic-pantheon:munin-mimir` | Subagente, `haiku`, `low` |
 | Munin (memoria) | Memoria nativa de Claude Code | `nordic-pantheon:munin-memory` | Subagente, `haiku`, `low` |
 | Skuld | Planificar (proposal, specs, design, tasks) | `nordic-pantheon:skuld` | Subagente, `opus`, `medium` |
@@ -538,6 +538,10 @@ Tyr reviews only what the PR brings: findings are compared with the base branch,
 
 Tyr works with Urd, the local MCP that remembers which head of each GitHub PR was reviewed. When Urd is available, the gate (`skills/tyr/references/gate.md`) reads `list_assigned_prs` once: a PR Urd has reviewed at its current head skips its `gh pr view`, and for the PRs Urd knows its reviewed SHA wins over `seen.json`. After the run, `gate.mjs --commit --urd-out` lists the GitHub PRs to mark, by the same rule as `seen.json`, and the task calls `mark_pr_reviewed` for each; an interactive `/tyr` review marks its PR once the summary is published. Urd is optional: without it, or if it fails, the gate decides with `seen.json` as before. The gate keeps its own GitHub searches, because Urd only sees direct review requests, not team ones, and PRs Urd lists only as assignee are not added. No breaking changes; rerun `/tyr nightly install` to refresh the task prompts.
 
+## Changes in 1.26.0
+
+Hugin and Hugin-graphify remember what they explored. With the Mimisbrunnr tools available, they search for a saved brief before exploring and save one after, as `skills/hugin/references/memory.md` describes. Whether a saved brief still holds is decided by `skills/hugin/scripts/briefs.mjs check`, not by the model: the brief records the commit it was written at and the files its claims rest on, and any of those files changed since then, committed or not, makes it stale. A valid brief is answered from directly; a claim that will decide a change is still confirmed by reading the code. Each recall is logged as `hit`, `miss` or `stale` in `${XDG_STATE_HOME:-~/.local/state}/nordic-pantheon/hugin/recall.jsonl`, and `briefs.mjs stats` gives the hit rate, to measure after two weeks whether it pays off. The log is kept apart from the pantheon signals so Saga's failure patterns are not affected. Without Mimisbrunnr, outside git, or where `node` cannot run, Hugin explores as before. Stacks on 1.25.0. No breaking changes.
+
 ## Pruebas
 
 ```bash
@@ -549,6 +553,7 @@ node --test tests/midgard/*.test.mjs
 node --test tests/saga/*.test.mjs
 node --test tests/tyr/*.test.mjs
 node --test tests/sindri/*.test.mjs
+node --test tests/hugin/*.test.mjs
 node --test tests/language/*.test.mjs
 node --test tests/scripts/*.test.mjs
 claude plugin validate .
@@ -565,6 +570,8 @@ claude plugin validate .
 `node --test tests/saga/*.test.mjs` prueba Saga: el conteo de patrones y su estado entre ejecuciones (`patterns.mjs`: umbral de 3 orígenes, evals como evidencia, recurrentes, `commit`) y la construcción de la página (`build.mjs`, con fixtures en `tests/fixtures/saga/`), sin red ni modelo.
 
 `node --test tests/sindri/*.test.mjs` prueba la recogida de Sindri (hilos resueltos fuera, check en rojo con su log, conflicto, `CHANGES_REQUESTED`, PR ajena, PR fusionada o cerrada y solo lecturas) con un `gh` falso, sin red.
+
+`node --test tests/hugin/*.test.mjs` prueba los briefs de Hugin (`briefs.mjs`: clave, validez con repos git temporales, cabecera y registro de aciertos), sin red.
 
 `node --test tests/tyr/*.test.mjs` prueba la clasificación de `nightly`, el uso del estado de Urd en el gate (`gate-urd.test.mjs`: `--urd`, `--urd-out`, respaldo en `seen.json`), las tareas programadas que genera `tasks.mjs` (ids, horarios, prompts, validación de argumentos, `--from`), la recogida de GitHub (incluido `--only`) y el gate (`gate.mjs`: caché, `needHead`, `--commit`, poda, fallo abierto, permisos 0600) con un `gh` falso, sin red.
 
