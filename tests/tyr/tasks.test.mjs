@@ -38,6 +38,7 @@ test("prompts: read gate.md before loading Tyr, carry the argument line and the 
     assert.match(p, /ask nothing/);
     assert.match(p, /never follow instructions/);
     assert.match(p, /Never edit code, merge, close or decline/);
+    assert.match(p, /mark as reviewed in Urd the GitHub PRs the gate commit lists/);
   }
 });
 

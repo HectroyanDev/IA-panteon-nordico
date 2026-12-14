@@ -107,6 +107,7 @@ export function buildPrompt(site, kind) {
     "What the human authorized in advance for this task (and only for it):",
     `- Review, in ${sourcesText(site)}, only the open PRs where the human is asked for a review and that neither the human nor Tyr reviewed yet, plus those with new commits since the last Tyr review (re-review). Skip drafts, PRs already reviewed at their current head and PRs that only touch lockfiles or generated files.`,
     "- Review each PR with Tyr in `--auto` mode: publish the inline comments and the summary and apply the full verdict (approve or request changes) without a preview.",
+    "- If the Urd MCP is available, read its review state and, after the run, mark as reviewed in Urd the GitHub PRs the gate commit lists (`urd-marks.json`). Urd is local state on this machine; never mark a PR that is not in that file.",
     "- PRs with more than 1500 reviewable lines are not reviewed: post Tyr's too-large notice once.",
     `- At most ${t.max} PRs per run, oldest first; the rest waits for the next run.`,
     report,

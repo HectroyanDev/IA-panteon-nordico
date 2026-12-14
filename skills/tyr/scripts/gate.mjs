@@ -2,8 +2,10 @@
 // Filtro previo (gate) de Tyr `nightly`: decide con pocas llamadas ligeras si hay alguna PR nueva o con head distinto.
 // La caché `seen.json` solo evita trabajo: la fuente de verdad sigue siendo la firma de Tyr en la plataforma (classify.mjs).
 // Uso:
-//   node gate.mjs [--github-owner <org>] [--bb <bb-list.json>] [--state <seen.json>] [--out <gate.json>] [--origin day|night] [--final]
-//   node gate.mjs --commit --gate <gate.json> --plan <plan.json> [--results <results.json>] [--state <seen.json>] [--origin day|night] [--dry-run]
+//   node gate.mjs [--github-owner <org>] [--bb <bb-list.json>] [--urd <urd.json>] [--state <seen.json>] [--out <gate.json>] [--origin day|night] [--final]
+//   node gate.mjs --commit --gate <gate.json> --plan <plan.json> [--results <results.json>] [--urd-out <urd-marks.json>] [--state <seen.json>] [--origin day|night] [--dry-run]
+// With --urd (the output of Urd's list_assigned_prs), a GitHub PR that Urd already has reviewed at its current head skips its
+// `gh pr view`, and Urd's reviewed SHA wins over seen.json. seen.json stays as the fallback when Urd is missing or does not know a PR.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,6 +23,39 @@ export const defaultStateDir = (env = process.env) =>
   path.join(env.XDG_STATE_HOME || path.join(os.homedir(), ".local", "state"), "nordic-pantheon", "tyr-nightly");
 
 export const sourceOf = (url) => (/^https?:\/\/github\.com\//i.test(url) ? "github" : "bitbucket");
+
+// ---------- Urd (review state, read from the file the model writes) ----------
+
+const FULL_SHA = /^[0-9a-f]{40}$/i;
+const GH_PR_URL = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)\/?$/i;
+const urlKey = (url) => String(url).replace(/\/+$/, "").toLowerCase();
+
+/** `{ owner, repo, number }` of a GitHub PR URL, or undefined. */
+export function parseGithubPrUrl(url) {
+  const m = GH_PR_URL.exec(String(url ?? ""));
+  return m ? { owner: m[1], repo: m[2], number: Number(m[3]) } : undefined;
+}
+
+/**
+ * Reads the output of Urd's `list_assigned_prs` (`{ prs: [{ url, head_sha, last_reviewed_sha }], truncated? }`) or
+ * `{ ok: false, error }`. Returns `{ ok, error?, truncated, byUrl: Map(urlKey -> { headSha, lastReviewedSha }) }`.
+ * Missing, unreadable or malformed: `ok: false`, and the gate works as without Urd. A truncated list still holds valid
+ * entries for the PRs it lists: they are used, and the rest falls back to seen.json.
+ */
+export function readUrd(file) {
+  const fail = (error) => ({ ok: false, error, truncated: false, byUrl: new Map() });
+  let j;
+  try { j = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { return fail(`could not read ${file}: ${e.code ?? e.message}`); }
+  if (j?.ok === false) return fail(j.error ?? "source error");
+  if (!Array.isArray(j?.prs)) return fail(`${file} does not have the expected format`);
+  const byUrl = new Map();
+  for (const p of j.prs) {
+    if (!p?.url || !FULL_SHA.test(p.head_sha ?? "")) continue;
+    const last = typeof p.last_reviewed_sha === "string" && FULL_SHA.test(p.last_reviewed_sha) ? p.last_reviewed_sha : "";
+    byUrl.set(urlKey(p.url), { headSha: p.head_sha, lastReviewedSha: last });
+  }
+  return { ok: true, truncated: j.truncated === true || !!j.truncated_reason, truncatedReason: j.truncated_reason || undefined, byUrl };
+}
 
 // ---------- caché ----------
 
@@ -57,7 +92,7 @@ const parseJson = (res) => { try { return JSON.parse(res.stdout); } catch { retu
  * Devuelve { source, ok, error?, prs: [{ url, platform, headSha, draft, unverified? }], errors }.
  * Una PR cuyo `pr view` falla entra como `unverified` (se revisa de más, no se oculta).
  */
-export function collectGithubLight({ owner, run = spawnSync, runGit = spawnSync } = {}) {
+export function collectGithubLight({ owner, run = spawnSync, runGit = spawnSync, urd } = {}) {
   const fail = (error) => ({ source: "github", ok: false, error, prs: [], errors: [] });
   if (!owner || !SLUG.test(owner)) return fail("falta o no es válido --github-owner");
   if (!gh(["auth", "status"], run).ok) return fail("gh sin sesión");
@@ -77,12 +112,21 @@ export function collectGithubLight({ owner, run = spawnSync, runGit = spawnSync 
   const prs = [];
   const errors = [];
   for (const url of found.keys()) {
+    // Urd already reviewed this head: no `gh pr view` (open and not own come from the searches; draft does not matter
+    // for a PR that is not going to be reviewed).
+    const u = urd?.byUrl?.get(urlKey(url));
+    if (u?.lastReviewedSha && shaMatches(u.lastReviewedSha, u.headSha)) {
+      prs.push({ url, platform: "github", headSha: u.headSha, draft: false, reviewedIn: "urd" });
+      continue;
+    }
     const res = gh(["pr", "view", url, "--json", VIEW_FIELDS], run);
     const v = res.ok ? parseJson(res) : undefined;
     if (!v) { errors.push({ url, error: "gh pr view falló" }); prs.push({ url, platform: "github", unverified: true }); continue; }
     if (v.state && v.state !== "OPEN") continue;
     if (isOwnPr(v, me, selfName)) continue;
-    prs.push({ url: v.url ?? url, platform: "github", headSha: v.headRefOid, draft: v.isDraft === true });
+    const entry = { url: v.url ?? url, platform: "github", headSha: v.headRefOid, draft: v.isDraft === true };
+    if (u?.lastReviewedSha) entry.urdLastReviewed = u.lastReviewedSha;
+    prs.push(entry);
   }
   return { source: "github", ok: true, me, prs, errors };
 }
@@ -130,6 +174,9 @@ export function evaluate({ seen, github, bitbucket, final = false }) {
       if (e.draft) continue;
       if (e.unverified) { mark(e.url, "unverified"); continue; }
       meta[e.url] = { headSha: e.headSha, updatedOn: e.updatedOn };
+      if (source === "github" && e.reviewedIn === "urd") continue;
+      // Urd's reviewed SHA wins over seen.json; seen.json decides only for PRs Urd does not know.
+      if (source === "github" && e.urdLastReviewed) { if (!shaMatches(e.urdLastReviewed, e.headSha)) mark(e.url, "head-changed"); continue; }
       const s = prsSeen[e.url];
       if (!s) { mark(e.url, "new"); continue; }
       if (source === "github") { if (!shaMatches(s.headSha, e.headSha)) mark(e.url, "head-changed"); continue; }
@@ -209,7 +256,18 @@ export function applyCommit({ seen, gate, plan, results = [], now = new Date(), 
   const { seen: pruned, pruned: removed } = prune(next, gate);
   const todoUnconfirmed = (plan.todo ?? []).filter((c) => !marked.includes(c.url)).map((c) => c.url);
   const kept = [...new Set([...(plan.deferred ?? []).map((c) => c.url), ...failed, ...todoUnconfirmed])];
-  return { seen: pruned, marked, kept, pruned: removed };
+  return { seen: pruned, marked, kept, pruned: removed, urdMarks: dryRun ? [] : urdMarksFor(marked, prs) };
+}
+
+/** The GitHub PRs to mark as reviewed in Urd: same rule as seen.json, only with a full head SHA (Urd validates 40 hex). */
+export function urdMarksFor(urls, prs) {
+  const out = [];
+  for (const url of urls) {
+    const id = parseGithubPrUrl(url);
+    const headSha = prs[url]?.headSha;
+    if (id && FULL_SHA.test(headSha ?? "")) out.push({ url, ...id, head_sha: headSha });
+  }
+  return out;
 }
 
 // ---------- E/S ----------
@@ -220,11 +278,19 @@ export function appendLog(file, entry) {
 }
 
 /** Una pasada del gate: recoge, decide, aplica el refresco (y la poda si no habrá `--commit`), escribe `gate.json` y el log. */
-export function runGate({ owner, bbFile, statePath, outPath, origin = "manual", final = false, now = new Date(), run = spawnSync, runGit = spawnSync, logPath }) {
-  const github = owner ? collectGithubLight({ owner, run, runGit }) : undefined;
+export function runGate({ owner, bbFile, urdFile, statePath, outPath, origin = "manual", final = false, now = new Date(), run = spawnSync, runGit = spawnSync, logPath }) {
+  const urd = urdFile ? readUrd(urdFile) : undefined;
+  const github = owner ? collectGithubLight({ owner, run, runGit, urd: urd?.ok ? urd : undefined }) : undefined;
   const bitbucket = bbFile ? readBbList(bbFile) : undefined;
   let seen = readSeen(statePath);
   const gate = { ts: now.toISOString(), origin, ...evaluate({ seen, github, bitbucket, final }) };
+  if (urd) {
+    const reviewedInUrd = (github?.prs ?? []).filter((e) => e.reviewedIn === "urd").length;
+    gate.urd = urd.ok
+      ? { used: true, known: urd.byUrl.size, reviewedInUrd, ...(urd.truncated ? { truncated: urd.truncatedReason ?? true } : {}) }
+      : { used: false, error: urd.error };
+    if (!urd.ok) gate.errors.push(`urd: ${urd.error} (seen.json decides)`);
+  }
   let next = applyRefresh(seen, gate.refresh);
   if (!gate.work) next = prune(next, gate).seen; // sin trabajo no habrá --commit: se poda aquí
   if (JSON.stringify(next) !== JSON.stringify(seen)) writeSeen(statePath, next);
@@ -236,16 +302,21 @@ export function runGate({ owner, bbFile, statePath, outPath, origin = "manual", 
     ts: gate.ts, origin, phase: "gate", final, work: gate.work,
     present: gate.present.length, changed: gate.changed.length, needHead: gate.needHead.length,
     failedSources: gate.failedSources, urls: gate.changed, result: gate.work ? "work" : gate.needHead.length ? "needHead" : "empty",
+    ...(gate.urd ? { urd: gate.urd.used ? gate.urd.reviewedInUrd : "unused" } : {}),
   });
   return gate;
 }
 
-export function runCommit({ gate, plan, results, statePath, origin = "manual", now = new Date(), logPath, dryRun = false }) {
+export function runCommit({ gate, plan, results, statePath, urdOutPath, origin = "manual", now = new Date(), logPath, dryRun = false }) {
   const out = applyCommit({ seen: readSeen(statePath), gate, plan, results, now, dryRun });
   writeSeen(statePath, out.seen);
+  if (urdOutPath) {
+    fs.mkdirSync(path.dirname(path.resolve(urdOutPath)), { recursive: true });
+    fs.writeFileSync(urdOutPath, `${JSON.stringify(out.urdMarks, null, 2)}\n`);
+  }
   appendLog(logPath ?? path.join(path.dirname(statePath), "gate-log.jsonl"), {
     ts: now.toISOString(), origin, phase: "commit", dryRun,
-    marked: out.marked.length, kept: out.kept.length, pruned: out.pruned.length, result: "committed",
+    marked: out.marked.length, kept: out.kept.length, pruned: out.pruned.length, urdMarks: out.urdMarks.length, result: "committed",
   });
   return out;
 }
@@ -273,14 +344,14 @@ function main(argv) {
     const gate = JSON.parse(fs.readFileSync(args.gate, "utf8"));
     const plan = JSON.parse(fs.readFileSync(args.plan, "utf8"));
     const results = args.results ? JSON.parse(fs.readFileSync(args.results, "utf8")) : [];
-    const out = runCommit({ gate, plan, results: Array.isArray(results) ? results : results.results ?? [], statePath, origin, dryRun: args["dry-run"] === true });
-    process.stdout.write(`${JSON.stringify({ marked: out.marked.length, kept: out.kept.length, pruned: out.pruned.length, state: statePath })}\n`);
+    const out = runCommit({ gate, plan, results: Array.isArray(results) ? results : results.results ?? [], statePath, urdOutPath: args["urd-out"], origin, dryRun: args["dry-run"] === true });
+    process.stdout.write(`${JSON.stringify({ marked: out.marked.length, kept: out.kept.length, pruned: out.pruned.length, urdMarks: out.urdMarks.length, state: statePath })}\n`);
     return;
   }
   if (!args["github-owner"] && !args.bb) throw new Error("falta --github-owner o --bb");
-  const gate = runGate({ owner: args["github-owner"], bbFile: args.bb, statePath, outPath: args.out, origin, final: args.final === true });
+  const gate = runGate({ owner: args["github-owner"], bbFile: args.bb, urdFile: args.urd, statePath, outPath: args.out, origin, final: args.final === true });
   if (!args.out) process.stdout.write(`${JSON.stringify(gate, null, 2)}\n`);
-  process.stdout.write(`${JSON.stringify({ work: gate.work, changed: gate.changed.length, needHead: gate.needHead, failedSources: gate.failedSources })}\n`);
+  process.stdout.write(`${JSON.stringify({ work: gate.work, changed: gate.changed.length, needHead: gate.needHead, failedSources: gate.failedSources, ...(gate.urd ? { urd: gate.urd } : {}) })}\n`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(path.resolve(process.argv[1]))) {

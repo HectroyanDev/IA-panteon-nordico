@@ -67,6 +67,7 @@ Do not use for: reviewing the local working tree without a PR (`/code-review`), 
 7. Compute the verdict (Decision Gates).
 8. Unless `--auto`, preview to the human: findings table (severity, file:line, title), re-review status, verdict, and one line per finding the verifier dropped (verdict and reason) so the human can bring one back. Ask with `AskUserQuestion`, following `../_shared/communication.md`: publish all / publish without some / do not publish. Wait. With `--auto` there is no preview and no question: go straight to step 9.
 9. Publish in this order: inline comments, replies and resolutions, summary (`assets/summary.md`, with the updated review ledger), then approve or request changes.
+10. Urd (GitHub only, and only when the Urd MCP is available: `ToolSearch` `select:mcp__urd__mark_pr_reviewed`): once step 9 published the summary with the ids the platform returned, call `mark_pr_reviewed` with the PR's owner, repo, number and the full head SHA reviewed. Skip it with `--dry-run` and when nothing was published. Inside `nightly` the gate commit marks too (`references/gate.md`); marking the same head twice is harmless. A refusal (the head moved during the review) or an error changes nothing else: report it in the output.
 
 ## Output Contract
 
@@ -74,6 +75,7 @@ Do not use for: reviewing the local working tree without a PR (`/code-review`), 
 - Counts by severity, re-review counts (fixed / pending / outdated).
 - Verdict applied, or "no publicado" with the reason.
 - Ids of published comments; any publish error verbatim.
+- Whether the review was marked in Urd (step 10), skipped, or the error it returned.
 - With `--auto` (and in each PR of `nightly`), end with one fenced block tagged `tyr-result`, a single JSON object: `url`, `platform`, `headSha`, `kind` (`review`, `rereview` or `too-large`), `verdict` (`approved`, `changes_requested`, `commented` for a GitHub PR of the user's own (including one recreated from Bitbucket under their name; see `references/platforms.md`), `none` for the size gate or `dry-run`), `counts` (`new` and `pending` by `alta`/`media`/`baja`; `fixed`, `outdated`, `inherited`), `findings` (list of `{severity, file, line, title}`; `pending` ones included and flagged `pending: true`), `pendingJustified` (author replies awaiting the human), `dismissed` (findings the verifier dropped: `{file, line, title, verdict, reason}`), `published` (ids returned by the platform) and `errors` (verbatim).
 
 ## References
@@ -86,7 +88,7 @@ Do not use for: reviewing the local working tree without a PR (`/code-review`), 
 - `references/install.md` — `nightly install`: creates or updates the daytime and nightly scheduled tasks.
 - `scripts/classify.mjs`, `scripts/nightly-github.mjs` — pure classification and read-only GitHub collection for `nightly`.
 - `scripts/tasks.mjs` — builds the two scheduled tasks (id, schedule, prompt) from the site arguments; pure.
-- `scripts/gate.mjs` — pre-filter (`gate.json`, `seen.json` cache, `--commit`); read-only on the platforms.
+- `scripts/gate.mjs` — pre-filter (`gate.json`, `seen.json` cache, `--commit`); read-only on the platforms. With `--urd` it uses Urd's review state for GitHub, and `--commit --urd-out` lists the PRs to mark in Urd.
 - `references/conventions/` — `php.md`, `js.md`, `react.md`, `html.md`, `css.md`.
 - `assets/comment.md`, `assets/summary.md`, `assets/too-large.md`, `assets/finding.schema.json`.
 - `references/role.md` — role contract.
