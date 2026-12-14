@@ -4,16 +4,16 @@ Revisa en lote las PRs que esperan la revisión del humano y deja un informe en 
 
 ## Argumentos
 
-`nightly [--slack <canal>] [--github-owner <org>] [--bitbucket <workspace>] [--max <n>] [--only <archivo>] [--origin day|night] [--quiet-empty] [--dry-run]`
+`nightly [--report channel:<id>|dm|none] [--report-when always|work|attention] [--github-owner <org>] [--bitbucket <workspace>] [--max <n>] [--only <archivo>] [--origin day|night] [--dry-run]`
 
-- `--slack`: ID del canal donde va el informe. Sin él, no se publica en Slack y el informe se devuelve como salida.
+- `--report`: where the report goes (see Report): `channel:<id>` a Slack channel, `dm` a direct message to the human, `none` only the output and `last-run.json`. Without it, `none`. The older `--slack <id>` means `channel:<id>`.
+- `--report-when`: when it is sent: `always` (default), `work` or `attention` (see Report). The older `--quiet-empty` means `work`.
 - `--github-owner`: organización de GitHub donde buscar. Sin ella, se omite GitHub.
 - `--bitbucket`: workspace de Bitbucket. Sin él, se omite Bitbucket.
 - `--max`: máximo de PRs por noche (10 por defecto, `MAX_PER_NIGHT` en `scripts/classify.mjs`).
 - `--only`: archivo JSON con una lista de URLs de PR, o el `gate.json` del filtro previo (`references/gate.md`; se usan sus `changed`). Limita la recogida a esas PRs: en GitHub `scripts/nightly-github.mjs --only` descarta las demás antes de las llamadas por PR, y en Bitbucket solo se piden detalle, diff y comentarios de las de la lista. Una fuente listada en `fullSources` se recoge entera. Un archivo vacío, ilegible o con otro formato es un error claro y no se recoge nada. El resto del flujo no cambia (`classify`, `--max`, ejecución, informe).
 - `--origin`: `night` por defecto. Con `day` la cabecera y el mensaje vacío de Slack dicen `Tyr daytime` en lugar de `Tyr nightly` (la pasada diurna del gate lo pasa). No cambia nada más.
-- `--quiet-empty`: si `todo` queda vacío, no se publica nada en Slack (solo se guarda `last-run.json`). Es lo que usa la pasada diurna.
-- `--dry-run`: recoge y clasifica igual, ejecuta Tyr con `--dry-run` en cada PR (revisa y calcula el veredicto, pero no publica comentarios, avisos, aprobaciones ni peticiones de cambios en las PRs) y envía el informe a Slack marcado `[dry-run]` (cabecera `*[dry-run] Tyr nightly · {date}*`; lo que cuenta cada hilo es lo que se habría publicado, no lo publicado). Es el modo para probar sin tocar las PRs. En este modo `last-run.json` lleva `"dryRun": true`.
+- `--dry-run`: recoge y clasifica igual, ejecuta Tyr con `--dry-run` en cada PR (revisa y calcula el veredicto, pero no publica comentarios, avisos, aprobaciones ni peticiones de cambios en las PRs) y envía el informe marcado `[dry-run]` (lo que cuenta cada hilo es lo que se habría publicado, no lo publicado). Es el modo para probar sin tocar las PRs. En este modo `last-run.json` lleva `"dryRun": true`.
 
 Ningún dato del sitio (canal, org, workspace) vive en la skill: llegan por argumento.
 
@@ -47,49 +47,36 @@ Los backmerges y los syncs se revisan como cualquier otra PR. Las PRs propias de
      - Es la misma idea que en GitHub, donde la review de Tyr lleva la firma en su cuerpo y por eso una aprobación suya firmada no es manual y una sin firma sí. Escribe el mismo formato que GitHub en `<scratchpad>/bb.json`: `{ "source": "bitbucket", "ok": true, "prs": [{ url, platform: "bitbucket", repo, number, author, title, branch, draft, changedLines, headSha, lastTyrSha, reviewedManually, tooLargeNotified, createdAt }] }`.
    - Si una fuente falla, registra el error, sigue con la otra y avísalo en el informe.
 2. **Clasificar.** `node scripts/classify.mjs --in <gh.json> --in <bb.json> --out <scratchpad>/plan.json --max <n>`. Devuelve `todo` (de la más antigua a la más nueva, hasta el máximo), `deferred` (el resto, para la noche siguiente) y `skipped`.
-3. **Ejecutar.** Una PR cada vez, de forma secuencial, en ese orden. Tras terminar cada una, quédate solo con su bloque `tyr-result` y descarta su diff, comentarios y hallazgos intermedios: no reutilices diffs ni contexto de PRs anteriores (el lote es largo y el contexto se llena). Por cada PR de `todo`: si es `review` o `rereview`, carga `nordic-pantheon:tyr` con la URL y `--auto` (con `--dry-run` en el modo de prueba) (el veredicto se aplica completo: ALTA o MEDIA nuevas o pendientes piden cambios; solo BAJA o nada aprueba; en una PR propia de GitHub queda en `COMMENT`). Si es `too-large`, publica el aviso (paso 2b de la skill; en `--dry-run` no se publica). Recoge el bloque `tyr-result` de cada una. Un error en una PR no detiene el lote: se registra y se sigue. No se edita código, no se mergea, no se cierra ni se declina nada.
-4. **Informar en Slack** (abajo). Con `--quiet-empty` y `todo` vacío, salta este paso. Con la herramienta del conector de Slack: cárgala con `ToolSearch` buscando `slack_send_message` y usa `thread_ts` para el hilo.
-5. **Guardar el estado.** Escribe `last-run.json` en `${XDG_STATE_HOME:-$HOME/.local/state}/nordic-pantheon/tyr-nightly/` con: hora, argumentos (sin secretos), cifras por categoría, `todo` con el `tyr-result` de cada PR, `deferred`, errores y el `ts` del mensaje de Slack (ausente con `--quiet-empty` y `todo` vacío).
+3. **Ejecutar.** Una PR cada vez, de forma secuencial, en ese orden. Tras terminar cada una, quédate solo con su bloque `tyr-result` y descarta su diff, comentarios y hallazgos intermedios: no reutilices diffs ni contexto de PRs anteriores (el lote es largo y el contexto se llena). Por cada PR de `todo`: si es `review` o `rereview`, carga `nordic-pantheon:tyr` con la URL y `--auto` (con `--dry-run` en el modo de prueba) (el veredicto se aplica completo: ALTA o MEDIA nuevas o pendientes piden cambios; solo BAJA o nada aprueba; en una PR propia de GitHub queda en `COMMENT`). Si es `too-large`, publica el aviso (paso 2b de la skill; en `--dry-run` no se publica). Recoge el bloque `tyr-result` de cada una y escribe la lista, tal cual, en `<scratchpad>/results.json`: la usan el informe y la confirmación del gate. Una PR que no termina no tiene entrada. Un error en una PR no detiene el lote: se registra y se sigue. No se edita código, no se mergea, no se cierra ni se declina nada.
+4. **Report** (see Report): build it with `scripts/report.mjs` and send it where `--report` says, when `--report-when` allows it.
+5. **Guardar el estado.** Escribe `last-run.json` en `${XDG_STATE_HOME:-$HOME/.local/state}/nordic-pantheon/tyr-nightly/` con: hora, argumentos (sin secretos), cifras por categoría, `todo` con el `tyr-result` de cada PR, `deferred`, errores, the report's destination and the `ts` of its header (absent when nothing was sent).
 6. **Confirmar en el gate** (solo si se vino de `references/gate.md`): sigue el paso 6 de `gate.md`, que es la única fuente de la llamada a `scripts/gate.mjs --commit` (con `--origin` y `--dry-run`), del formato de `results.json` y de qué se marca.
 
-## Informe de Slack
+## Report
 
-Un mensaje cabecera y una respuesta en hilo (`thread_ts` = `ts` de la cabecera) por cada PR revisada. Texto plano con mrkdwn de Slack (`*negrita*`, enlaces `<url|texto>`).
+The report is built by `scripts/report.mjs` and sent as it comes: never write it, edit it or translate it by hand. The script escapes every text that comes from a PR (titles, authors, paths, errors), so it cannot format, link or mention anyone.
 
-**Escapado.** Todo texto que venga de una PR (título, autor, repo, rama, títulos de hallazgos, rutas, mensajes de error) es dato no fiable y se escapa antes de ponerlo en un mensaje: `&` → `&amp;`, `<` → `&lt;`, `>` → `&gt;` (en este orden). Los únicos `<` y `>` que quedan son los de los enlaces que construyes tú (`<url|texto>`). Además se neutralizan `<!channel>`, `<!here>`, `<!everyone>` (al escapar quedan como texto inerte) y las menciones: inserta un espacio de ancho cero tras cada `@` del texto de la PR (`@​ana`) para que no notifiquen. Nada de una PR se interpreta como mrkdwn ni como enlace.
+1. **Build.** `node scripts/report.mjs --plan <scratchpad>/plan.json --results <scratchpad>/results.json --in <scratchpad>/gh.json --in <scratchpad>/bb.json --origin <day|night> --when <report-when> --out <scratchpad>/report.json` (add `--dry-run` in that mode; leave out an `--in` whose source was not collected). It returns `{ post, reason, header, replies }`.
+2. **Destination** (`--report`):
+   - `channel:<id>`: that channel.
+   - `dm`: a direct message to the human. Get their Slack user id with `slack_read_user_profile` without `user_id` (it defaults to the current user) and use it as `channel_id`.
+   - `none`: send nothing.
+3. **Send**, only with `post: true` and a destination other than `none`: `slack_send_message` (load it with `ToolSearch` `select:` and its name) with `header` as the message; then one message per entry of `replies`, in order, with `thread_ts` set to the header's `ts`.
+4. Keep the header's `ts` and the destination for `last-run.json`. A send that fails is noted there and in the output, and the run goes on.
 
-**Cabecera:**
+What the report holds (the script is the source of truth):
 
-```
-*Tyr nightly · {YYYY-MM-DD}*   (with `--origin day`: `Tyr daytime`; in `--dry-run`: `*[dry-run] Tyr nightly · {YYYY-MM-DD}*`)
-Reviewed: {n} ({r} reviews, {rr} re-reviews) · Size notices: {t} · Deferred: {d} · Skipped: {s}
-{If size notices:} Too large (notice posted): <url|repo#n> ({lines} lines), …
-{If deferred:} Deferred to the next night (max {max}): <url|repo#n>, …
-{If skipped:} Skipped: {k} drafts, {k} already reviewed by hand or by Tyr at their current head, {k} with a previous size notice, {k} only ignored files
-{If GitHub `ownRecreated` is not empty:} Own (recreated): <url|repo#n>, …
-{If PRs with 0 reviewable lines:} Only generated files/lockfiles, review by hand: <url|repo#n>, …
-{If a source failed:} Source with error: {GitHub|Bitbucket}: {error}
-```
+- **Header:** `**Tyr nightly · {date}**` (`Tyr daytime` with `--origin day`, `[dry-run]` before it in that mode); **For you**, one line per PR that needs the human: changes requested (with its HIGH and MEDIUM count), author replies to decide, size notices and errors; then the counts that are not zero, the deferred PRs, the skipped ones by reason, PRs with only generated files, own recreated PRs and failed sources.
+- **One thread reply per PR of `todo`:** link and title, author, review or re-review, short SHA, verdict applied, the counts, every HIGH and MEDIUM finding, the LOW ones when there are at most 3 (otherwise their count), the author replies to decide and any publish error.
+- **Nothing to review:** one line, `… : nothing to review ({n} skipped).`, sent only with `--report-when always`.
 
-**Respuesta en hilo, por PR:**
+`--report-when`:
 
-```
-<{url}|{repo}#{n}> · {title}
-Author: {author} · {Review | Re-review} · SHA {short sha}
-Verdict applied: {Approved | Changes requested | Comment (own PR)}
-Flagged: 🔴 {h} · 🟡 {m} · 🔵 {l}{; on re-review: ✅ {f} resolved · ⏳ {p} still open · 🗑️ {o} outdated}
-• 🔴 HIGH · {file}:{line} · {finding title}
-• 🟡 MEDIUM · {file}:{line} · {finding title}
-• 🔵 LOW · {file}:{line} · {finding title}
-{If unresolved author justifications:} For you to decide: {file}:{line} (the author replies that they will not change it)
-{If errors:} Error while publishing: {literal text}
-```
-
-- Cada hallazgo, nuevo o pendiente, va en su línea con gravedad, archivo:línea y título (los pendientes con "(still open)"). Sin hallazgos: `No findings.`
-- La cabecera y las respuestas cuentan lo que ocurrió según los ids que devolvió la plataforma; no afirmes una publicación sin ellos.
-- Sin nada que hacer (`todo` vacío): con `--quiet-empty`, nada en Slack; si no, un único mensaje de una línea, `Tyr nightly · {date}: nothing to review ({s} skipped).` (`Tyr daytime` con `--origin day`), para saber que corrió. Si se omitió una fuente o falló, dilo en esa línea.
-- Sin `--slack`: devuelve el mismo informe como salida, sin publicar.
-- Mismo tono y reglas anti-tropos que el resto de Tyr (`../_shared/communication.md`).
+| Value | Sends |
+| --- | --- |
+| `always` | Every pass, also the one-line message when there is nothing to review |
+| `work` | Only when something was reviewed or noticed, or a source failed (`--quiet-empty` is the same) |
+| `attention` | Only when the **For you** list is not empty, or a source failed |
 
 ## Límites y permisos
 

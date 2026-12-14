@@ -48,7 +48,7 @@ Do not use for: reviewing the local working tree without a PR (`/code-review`), 
 | `--auto` | No preview question: skip step 8 and publish (step 9) everything with the computed verdict. Author justifications in a re-review stay `pending` and are listed in the output (see `references/rereview.md`). End with the `tyr-result` block (Output Contract) |
 | Changed lines (step 2 map, ignored files excluded) > 1500 | Size gate (step 2b): no lenses, no verdict. Publish `assets/too-large.md` as one general comment, unless it already exists in the PR |
 | `nightly install` | Create or update the two scheduled tasks (daytime and nightly) that run `nightly` through the pre-filter: follow `references/install.md`. Reviews nothing; asks before writing |
-| `nightly` (instead of a URL) | Batch mode: follow `references/nightly.md`. It asks nothing and reviews every selected PR with `--auto`; the Slack channel, the GitHub org and the Bitbucket workspace come as arguments (`--slack`, `--github-owner`, `--bitbucket`), `--max`, `--origin day|night` (labels the Slack header and the gate log), `--only <file>` (limits collection to a list of PR URLs, usually the `gate.json` from the pre-filter in `references/gate.md`) and `--quiet-empty` (no Slack message when there is nothing to review), and `--dry-run` (reviews with `--dry-run`, publishes nothing in the PRs, still sends the Slack report marked `[dry-run]`), never from this file |
+| `nightly` (instead of a URL) | Batch mode: follow `references/nightly.md`. It asks nothing and reviews every selected PR with `--auto`; where the report goes, the GitHub org and the Bitbucket workspace come as arguments (`--report channel:<id>|dm|none`, `--github-owner`, `--bitbucket`; the older `--slack <id>` is `channel:<id>`), with `--report-when always|work|attention` (the older `--quiet-empty` is `work`), `--max`, `--origin day|night` (labels the report and the gate log), `--only <file>` (limits collection to a list of PR URLs, usually the `gate.json` from the pre-filter in `references/gate.md`) and `--dry-run` (reviews with `--dry-run`, publishes nothing in the PRs, still sends the report marked `[dry-run]`), never from this file. The report is built by `scripts/report.mjs`, never by hand |
 
 ## Execution Steps
 
@@ -83,7 +83,9 @@ Do not use for: reviewing the local working tree without a PR (`/code-review`), 
 - `references/platforms.md` — GitHub (`gh`) and Bitbucket (MCP) operations.
 - `references/reviewers.md` — briefs for the logic, security and quality lenses and the verifier; origin (introduced / worsened / inherited); severity criteria.
 - `references/rereview.md` — how to check previous Tyr comments, incremental re-review and the review ledger.
-- `references/nightly.md` — `nightly` batch mode (selection, `--auto` runs, Slack report).
+- `references/nightly.md` — `nightly` batch mode (selection, `--auto` runs, report and where it goes).
+- `scripts/report.mjs` — builds the `nightly` report (header with what needs the human, one reply per PR); pure.
+- `scripts/lock.mjs` — one scheduled pass at a time (`run.lock`, reclaimed after 2 hours).
 - `references/gate.md` — pre-filter the scheduled tasks run before loading this skill (read it, do not load the skill, so the thread stays on the cheap model): decides with light calls whether any PR is new or has a new head.
 - `references/install.md` — `nightly install`: creates or updates the daytime and nightly scheduled tasks.
 - `scripts/classify.mjs`, `scripts/nightly-github.mjs` — pure classification and read-only GitHub collection for `nightly`.
