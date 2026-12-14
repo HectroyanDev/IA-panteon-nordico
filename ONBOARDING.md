@@ -42,16 +42,21 @@ Bifröst solo se activa en la sesión donde escribes `/bifrost`; la opción `--b
 | --- | --- | --- |
 | Bifröst | Orquesta y entrega | Hilo principal |
 | Odín | Elicita y confirma requisitos | Hilo principal |
-| Hugin (`hugin-graphify` con grafo) | Explora el código | Subagente |
+| Hugin (`hugin-graphify` con grafo) | Explora el código; with Mimisbrunnr, it remembers what it explored | Subagente |
 | Munin (`munin-mimir` o `munin-memory`) | Recupera y guarda contexto histórico | Subagente |
 | Skuld | Planifica un change OpenSpec | Subagente |
+| Vidar | Writes failing tests from the spec or the plan, before implementing | Subagente |
 | Brokkr | Implementa | Subagente |
+| Loki | Tries to break what was implemented; only with `/loki` | Subagente |
 | Heimdall | Valida contra la spec o el plan | Subagente |
 | Bragi | Documenta | Subagente |
 | Forseti | Commits, ramas, PRs | Hilo principal |
 | Hela | Archiva un change completado | Hilo principal |
-| Tyr | Revisa PRs con comentarios inline | Hilo principal (lentes en subagentes paralelos) |
+| Tyr | Revisa PRs con comentarios inline; also in scheduled passes, see [Automatic reviews](#automatic-reviews) | Hilo principal (lentes en subagentes paralelos) |
+| Sindri | Handles each review round of your own GitHub PR with a single yes | Hilo principal |
+| Ullr | Diagnoses a production incident from Sentry (read only) | Hilo principal |
 | Midgard | Escena: tus tickets y PRs en un artifact privado que se refresca solo | Hilo principal |
+| Saga | Scene: a weekly retrospective of the pantheon's quality signals | Hilo principal |
 
 Modelos, esfuerzo y skills exactas: [tabla del README](README.md#el-panteón).
 
@@ -199,12 +204,16 @@ Reglas completas: [`skills/_shared/communication.md`](skills/_shared/communicati
 | "¿Dónde se calcula el precio final del pedido?" | Hugin explora el código y Bifröst responde. Sin Odín ni planificación |
 | "Extrae la validación del formulario a un módulo aparte" | Refactor sin comportamiento nuevo: plan mode. Permiso, Odín escribe el plan, apruebas, Brokkr, Heimdall; luego te ofrece commit |
 | "Quiero que los usuarios puedan exportar sus pedidos a CSV" | Comportamiento nuevo: Odín elicita; con requisitos confirmados, Skuld (`/opsx:propose`); implementar es otra decisión tuya |
-| "Revisa https://github.com/org/repo/pull/123" | Tyr: tres lentes en paralelo, vista previa de los comentarios, y solo publica con tu sí |
+| "Revisa https://github.com/org/repo/pull/123" | Tyr: tres lentes en paralelo, vista previa de los comentarios, y solo publica con tu sí. In the preview you also choose the verdict: the computed one, comment only, approve or request changes |
 | "¿Cómo van mis tickets y mis PRs?" | `/midgard`: una página privada con tus tickets de Jira en curso, sus PRs, lo que lleva días parado y lo que no cuadra entre Jira y el código |
 
 ### Escenas
 
 Una escena es una página privada que una tarea programada de la app de escritorio mantiene al día, siempre en el mismo enlace. Midgard (`/midgard`) es la primera: la escribes una vez, te da el enlace y se refresca a las 08:00 y a las 14:00 de lunes a viernes con la app abierta. Solo lee de Jira, GitHub y Bitbucket y solo avisa de lo que no cuadra; nunca cambia un ticket ni una PR. Detalles, estado y cómo pausarla: [Escenas en el README](README.md#escenas).
+
+### Automatic reviews
+
+Tyr can also review on its own: a daytime pass every two hours on working days and a nightly one. Install both once with `/tyr nightly install`; it asks where each report goes (a Slack channel, a direct message to you, or nowhere) and shows a preview before writing anything. Each pass checks cheaply whether any PR is new or has new commits, and loads Tyr only when there is something to review. It never merges, closes or edits code. The report starts with what needs you: changes requested, author replies to decide and PRs too large to review (more than 30 files or 5000 lines). Details, limits and the optional Urd MCP: [Tyr in the README](README.md#tyr-pr-reviews).
 
 ## 10. Configuración
 

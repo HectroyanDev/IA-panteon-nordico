@@ -1104,7 +1104,8 @@ c_bifrost_orchestrator_not_global() {
   grep -qF 'opus' <<<"$row" && grep -qF 'medium' <<<"$row" || fail "la fila de Bifröst no dice opus, medium"
 }
 c_bifrost_no_mimir_refs() {
-  local hits; hits="$(grep -rn 'mimir_' "$SRC_DIR/skills" --exclude-dir=munin-mimir 2>/dev/null)"
+  # Only Munin-mimir talks to Mimisbrunnr, plus Hugin's own briefs protocol (1.26.0), which is the one other file allowed.
+  local hits; hits="$(grep -rn 'mimir_' "$SRC_DIR/skills" --exclude-dir=munin-mimir 2>/dev/null | grep -v '^[^:]*/skills/hugin/references/memory\.md:')"
   [ -z "$hits" ] || fail "mimir_ fuera de munin-mimir: $(head -2 <<<"$hits" | tr '\n' ' ')"
 }
 c_bifrost_texts_no_global() {
@@ -1238,7 +1239,7 @@ t "skill de Bifröst: frontmatter"                          c_bifrost_skill_fron
 t "skill de Bifröst: carga references/orchestrator.md"     c_bifrost_skill_loads_orchestrator
 t "Bifröst: una sola fuente, sin carpeta bifrost/"         c_bifrost_single_source
 t "orquestador sin Bifröst global y fila de la tabla"      c_bifrost_orchestrator_not_global
-t "sin referencias mimir_ fuera de munin-mimir"            c_bifrost_no_mimir_refs
+t "sin referencias mimir_ fuera de munin-mimir y memory.md de Hugin" c_bifrost_no_mimir_refs
 t "textos sin Bifröst global"                              c_bifrost_texts_no_global
 t "install.sh sin código de Bifröst global"                c_bifrost_installer_source_clean
 
